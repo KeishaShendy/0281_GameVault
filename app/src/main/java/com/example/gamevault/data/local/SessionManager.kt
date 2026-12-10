@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.first
 private val Context.sessionDataStore by preferencesDataStore(name = "gamevault_session")
 
 class SessionManager(private val context: Context) {
-
     private val crypto = TokenCryptoManager()
 
     companion object {
@@ -29,18 +28,24 @@ class SessionManager(private val context: Context) {
     suspend fun getAccessToken(): String? {
         val prefs = context.sessionDataStore.data.first()
         val encrypted = prefs[KEY_ACCESS_TOKEN] ?: return null
-        return crypto.decrypt(encrypted)
+        val decrypted = crypto.decrypt(encrypted)
+        if (decrypted == null) {
+            clearSession()
+        }
+        return decrypted
     }
 
     suspend fun getRefreshToken(): String? {
         val prefs = context.sessionDataStore.data.first()
         val encrypted = prefs[KEY_REFRESH_TOKEN] ?: return null
-        return crypto.decrypt(encrypted)
+        val decrypted = crypto.decrypt(encrypted)
+        if (decrypted == null) {
+            clearSession()
+        }
+        return decrypted
     }
 
     suspend fun clearSession() {
-        context.sessionDataStore.edit { prefs ->
-            prefs.clear()
-        }
+        context.sessionDataStore.edit { prefs -> prefs.clear() }
     }
 }
