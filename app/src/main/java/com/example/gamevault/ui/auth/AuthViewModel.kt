@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Patterns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.gamevault.R
 import com.example.gamevault.data.local.SessionManager
 import com.example.gamevault.data.remote.UserDto
 import com.example.gamevault.data.repository.AuthRepository
@@ -17,49 +18,65 @@ import kotlinx.coroutines.launch
 data class AuthUiState(
     val isLoading: Boolean = false,
     val isSessionChecked: Boolean = false,
+    val isStartupNetworkError: Boolean = false,
     val currentUser: UserDto? = null,
     val errorMessage: String? = null,
     val successMessage: String? = null
 )
 
 class AuthViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val repository = AuthRepository(SessionManager(application.applicationContext))
+    private val appContext = application.applicationContext
+    private val repository = AuthRepository(appContext, SessionManager(appContext))
 
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
     fun checkSession() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update {
+                it.copy(
+                    isLoading = true,
+                    isSessionChecked = false,
+                    isStartupNetworkError = false,
+                    errorMessage = null
+                )
+            }
             when (val result = repository.verifyActiveSession()) {
-                is AuthResult.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            isSessionChecked = true,
-                            currentUser = result.data
-                        )
-                    }
+                is AuthResult.Success -> _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        isSessionChecked = true,
+                        isStartupNetworkError = false,
+                        currentUser = result.data
+                    )
                 }
-                is AuthResult.Error -> {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            isSessionChecked = true,
-                            currentUser = null,
-                            errorMessage = result.message
-                        )
-                    }
+                is AuthResult.Error -> _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        isSessionChecked = !result.isNetworkError,
+                        isStartupNetworkError = result.isNetworkError,
+                        currentUser = null,
+                        errorMessage = result.message
+                    )
                 }
             }
         }
     }
 
     fun login(identifier: String, password: String, onSuccess: () -> Unit) {
-        if (identifier.isBlank() || password.isBlank()) {
-            _uiState.update { it.copy(errorMessage = "Email/username dan kata sandi wajib diisi.") }
-            return
+        when {
+            identifier.isBlank() || password.isBlank() -> {
+                _uiState.update {
+                    it.copy(errorMessage = appContext.getString(R.string.err_login_empty))
+                }
+                return
+            }
+            password.length < 8 -> {
+                _uiState.update {
+                    it.copy(errorMessage = appContext.getString(R.string.err_password_min8))
+                }
+                return
+            }
         }
 
         viewModelScope.launch {
@@ -67,18 +84,12 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             when (val result = repository.login(identifier, password)) {
                 is AuthResult.Success -> {
                     _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            currentUser = result.data,
-                            errorMessage = null
-                        )
+                        it.copy(isLoading = false, currentUser = result.data, errorMessage = null)
                     }
                     onSuccess()
                 }
-                is AuthResult.Error -> {
-                    _uiState.update {
-                        it.copy(isLoading = false, errorMessage = result.message)
-                    }
+                is AuthResult.Error -> _uiState.update {
+                    it.copy(isLoading = false, errorMessage = result.message)
                 }
             }
         }
@@ -93,15 +104,21 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         when {
             fullName.isBlank() || username.isBlank() || email.isBlank() || password.isBlank() -> {
-                _uiState.update { it.copy(errorMessage = "Semua kolom registrasi wajib diisi.") }
+                _uiState.update {
+                    it.copy(errorMessage = appContext.getString(R.string.err_register_empty))
+                }
                 return
             }
             !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> {
-                _uiState.update { it.copy(errorMessage = "Format alamat email tidak valid.") }
+                _uiState.update {
+                    it.copy(errorMessage = appContext.getString(R.string.err_email_invalid))
+                }
                 return
             }
-            password.length < 6 -> {
-                _uiState.update { it.copy(errorMessage = "Kata sandi minimal 6 karakter.") }
+            password.length < 8 -> {
+                _uiState.update {
+                    it.copy(errorMessage = appContext.getString(R.string.err_password_min8))
+                }
                 return
             }
         }
@@ -113,27 +130,44 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            successMessage = "Registrasi berhasil. Silakan masuk dengan akun Anda.",
+                            successMessage = appContext.getString(R.string.msg_register_success),
                             errorMessage = null
                         )
                     }
                     onSuccess()
                 }
-                is AuthResult.Error -> {
-                    _uiState.update {
-                        it.copy(isLoading = false, errorMessage = result.message)
-                    }
+                is AuthResult.Error -> _uiState.update {
+                    it.copy(isLoading = false, errorMessage = result.message)
                 }
             }
+        }
+    }
+
+    fun updateCurrentUser(user: UserDto) {
+        _uiState.update { it.copy(currentUser = user) }
+    }
+
+    fun forceLogoutState(message: String) {
+        _uiState.update {
+            AuthUiState(
+                isSessionChecked = true,
+                currentUser = null,
+                successMessage = message
+            )
         }
     }
 
     fun logout(onLoggedOut: () -> Unit) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
-            repository.logout()
+            val result = repository.logout()
+            val message = if (result is AuthResult.Success) result.data else null
             _uiState.update {
-                AuthUiState(isSessionChecked = true, currentUser = null)
+                AuthUiState(
+                    isSessionChecked = true,
+                    currentUser = null,
+                    successMessage = message
+                )
             }
             onLoggedOut()
         }

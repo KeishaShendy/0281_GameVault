@@ -1,33 +1,17 @@
 package com.example.gamevault.ui.auth
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.dp
+import com.example.gamevault.R
 
 @Composable
 fun LoginScreen(
@@ -45,63 +29,61 @@ fun LoginScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = dimensionResource(R.dimen.padding_form_horizontal))
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "Masuk GameVault",
+                text = stringResource(R.string.login_title),
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.primary
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(dimensionResource(R.dimen.spacing_sm)))
             Text(
-                text = "Kelola koleksi dan jurnal bermain video game Anda",
+                text = stringResource(R.string.login_subtitle),
                 style = MaterialTheme.typography.bodyMedium
             )
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(dimensionResource(R.dimen.spacing_xxl)))
 
             if (uiState.successMessage != null) {
                 Text(
                     text = uiState.successMessage!!,
                     color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(bottom = 12.dp)
+                    modifier = Modifier.padding(bottom = dimensionResource(R.dimen.spacing_md))
                 )
             }
 
             OutlinedTextField(
                 value = identifier,
-                onValueChange = {
-                    identifier = it
-                    viewModel.clearMessages()
-                },
-                label = { Text("Email atau Username") },
+                onValueChange = { identifier = it; viewModel.clearMessages() },
+                label = { Text(stringResource(R.string.label_identifier)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(dimensionResource(R.dimen.spacing_md)))
 
             OutlinedTextField(
                 value = password,
-                onValueChange = {
-                    password = it
-                    viewModel.clearMessages()
-                },
-                label = { Text("Kata Sandi") },
+                onValueChange = { password = it; viewModel.clearMessages() },
+                label = { Text(stringResource(R.string.label_password)) },
                 singleLine = true,
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
                     TextButton(onClick = { passwordVisible = !passwordVisible }) {
-                        Text(if (passwordVisible) "Tutup" else "Lihat")
+                        Text(
+                            stringResource(
+                                if (passwordVisible) R.string.btn_hide_password else R.string.btn_show_password
+                            )
+                        )
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
             )
 
             if (uiState.errorMessage != null) {
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(dimensionResource(R.dimen.spacing_sm)))
                 Text(
                     text = uiState.errorMessage!!,
                     color = MaterialTheme.colorScheme.error,
@@ -110,35 +92,36 @@ fun LoginScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(dimensionResource(R.dimen.spacing_xl)))
 
             Button(
                 onClick = { viewModel.login(identifier, password, onLoginSuccess) },
                 enabled = !uiState.isLoading,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(dimensionResource(R.dimen.button_height))
             ) {
                 if (uiState.isLoading) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(dimensionResource(R.dimen.progress_size_small)),
+                        strokeWidth = dimensionResource(R.dimen.progress_stroke_small),
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                 } else {
-                    Text("Masuk")
+                    Text(stringResource(R.string.btn_login))
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(dimensionResource(R.dimen.spacing_md)))
 
             TextButton(
                 onClick = {
                     viewModel.clearMessages()
                     onNavigateToRegister()
-                }
+                },
+                modifier = Modifier.heightIn(min = dimensionResource(R.dimen.min_touch_target))
             ) {
-                Text("Belum punya akun? Daftar sebagai Gamer")
+                Text(stringResource(R.string.btn_to_register))
             }
         }
     }
