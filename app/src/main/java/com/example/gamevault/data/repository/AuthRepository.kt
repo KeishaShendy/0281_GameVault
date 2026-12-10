@@ -1,23 +1,35 @@
 package com.example.gamevault.data.repository
 
+import android.content.Context
+import com.example.gamevault.R
 import com.example.gamevault.data.local.SessionManager
 import com.example.gamevault.data.remote.ApiClient
 import com.example.gamevault.data.remote.LoginRequest
-import com.example.gamevault.data.remote.RefreshRequest
+import com.example.gamevault.data.remote.LogoutRequest
 import com.example.gamevault.data.remote.RegisterRequest
+import com.example.gamevault.data.remote.UpdateProfileData
+import com.example.gamevault.data.remote.UpdateProfileRequest
 import com.example.gamevault.data.remote.UserDto
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import retrofit2.Response
+import java.io.IOException
 
 sealed class AuthResult<out T> {
-    data class Success<T>(val data: T) : AuthResult<T>()
-    data class Error(val message: String) : AuthResult<Nothing>()
+    data class Success<T>(val data: T, val message: String = "") : AuthResult<T>()
+    data class Error(
+        val message: String,
+        val isNetworkError: Boolean = false,
+        val isUnauthorized: Boolean = false
+    ) : AuthResult<Nothing>()
 }
 
-class AuthRepository(private val sessionManager: SessionManager) {
-
-    private val api = ApiClient.authService
+class AuthRepository(
+    private val context: Context,
+    private val sessionManager: SessionManager
+) {
+    private val authApi get() = ApiClient.authService
+    private val userApi get() = ApiClient.userService
     private val gson = Gson()
 
     private fun <T> parseError(response: Response<T>, fallback: String): String {
@@ -41,31 +53,50 @@ class AuthRepository(private val sessionManager: SessionManager) {
         password: String
     ): AuthResult<String> {
         return try {
-            val response = api.register(
+            val response = authApi.register(
                 RegisterRequest(fullName.trim(), username.trim(), email.trim(), password)
             )
-            if (response.isSuccessful) {
-                AuthResult.Success(response.body()?.message ?: "Registrasi berhasil.")
+            if (response.isSuccessful && response.body()?.success == true) {
+                AuthResult.Success(
+                    response.body()?.message ?: context.getString(R.string.msg_register_success)
+                )
             } else {
-                AuthResult.Error(parseError(response, "Registrasi gagal (${response.code()})."))
+                AuthResult.Error(
+                    parseError(
+                        response,
+                        context.getString(R.string.err_register_failed_code, response.code())
+                    )
+                )
             }
+        } catch (e: IOException) {
+            AuthResult.Error(
+                context.getString(R.string.err_network_server),
+                isNetworkError = true
+            )
         } catch (e: Exception) {
-            AuthResult.Error("Gagal terhubung ke server. Pastikan XAMPP dan API aktif.")
+            AuthResult.Error(context.getString(R.string.err_register_generic))
         }
     }
 
     suspend fun login(identifier: String, password: String): AuthResult<UserDto> {
         return try {
-            val response = api.login(LoginRequest(identifier.trim(), password))
-            if (response.isSuccessful && response.body() != null) {
-                val body = response.body()!!
-                sessionManager.saveTokens(body.accessToken, body.refreshToken)
-                AuthResult.Success(body.user)
+            val response = authApi.login(LoginRequest(identifier.trim(), password))
+            val body = response.body()
+            if (response.isSuccessful && body?.success == true && body.data != null) {
+                sessionManager.saveTokens(body.data.accessToken, body.data.refreshToken)
+                AuthResult.Success(body.data.user, body.message)
             } else {
-                AuthResult.Error(parseError(response, "Login gagal. Periksa kredensial Anda."))
+                AuthResult.Error(
+                    parseError(response, context.getString(R.string.err_login_failed))
+                )
             }
+        } catch (e: IOException) {
+            AuthResult.Error(
+                context.getString(R.string.err_network_server),
+                isNetworkError = true
+            )
         } catch (e: Exception) {
-            AuthResult.Error("Gagal terhubung ke server. Pastikan XAMPP dan API aktif.")
+            AuthResult.Error(context.getString(R.string.err_login_generic))
         }
     }
 
@@ -77,49 +108,100 @@ class AuthRepository(private val sessionManager: SessionManager) {
         }
 
         return try {
-            val meResponse = api.getMe("Bearer $accessToken")
+            val meResponse = userApi.getMe()
+            val body = meResponse.body()
             when {
-                meResponse.isSuccessful && meResponse.body() != null -> {
-                    AuthResult.Success(meResponse.body()!!.user)
+                meResponse.isSuccessful && body?.success == true && body.data != null -> {
+                    AuthResult.Success(body.data)
                 }
                 meResponse.code() == 401 -> {
-                    refreshSession(refreshToken)
+                    sessionManager.clearSession()
+                    AuthResult.Success(null)
                 }
                 else -> {
-                    AuthResult.Error("Gagal memverifikasi sesi (${meResponse.code()}).")
+                    AuthResult.Error(
+                        parseError(
+                            meResponse,
+                            context.getString(R.string.err_verify_session_code, meResponse.code())
+                        )
+                    )
                 }
             }
+        } catch (e: IOException) {
+            AuthResult.Error(
+                context.getString(R.string.err_network_verify_session),
+                isNetworkError = true
+            )
         } catch (e: Exception) {
-            AuthResult.Error("Tidak dapat terhubung ke server untuk memverifikasi sesi.")
+            AuthResult.Error(context.getString(R.string.err_verify_session_generic))
         }
     }
 
-    private suspend fun refreshSession(refreshToken: String): AuthResult<UserDto?> {
+    suspend fun updateProfile(
+        fullName: String,
+        username: String,
+        newPassword: String?
+    ): AuthResult<UpdateProfileData> {
         return try {
-            val refreshResponse = api.refresh(RefreshRequest(refreshToken))
-            if (refreshResponse.isSuccessful && refreshResponse.body() != null) {
-                val body = refreshResponse.body()!!
-                sessionManager.saveTokens(body.accessToken, body.refreshToken)
-                AuthResult.Success(body.user)
-            } else {
-                sessionManager.clearSession()
-                AuthResult.Success(null)
+            val passwordToSend = newPassword?.takeIf { it.isNotBlank() }
+            val response = userApi.updateMe(
+                UpdateProfileRequest(
+                    fullName = fullName.trim(),
+                    username = username.trim(),
+                    password = passwordToSend
+                )
+            )
+            val body = response.body()
+            when {
+                response.isSuccessful && body?.success == true && body.data != null -> {
+                    if (body.data.relogin) {
+                        sessionManager.clearSession()
+                    }
+                    AuthResult.Success(body.data, body.message)
+                }
+                response.code() == 401 -> {
+                    sessionManager.clearSession()
+                    AuthResult.Error(
+                        context.getString(R.string.err_session_expired),
+                        isUnauthorized = true
+                    )
+                }
+                else -> {
+                    AuthResult.Error(
+                        parseError(
+                            response,
+                            context.getString(R.string.err_update_profile_code, response.code())
+                        )
+                    )
+                }
             }
+        } catch (e: IOException) {
+            AuthResult.Error(
+                context.getString(R.string.err_network_update_profile),
+                isNetworkError = true
+            )
         } catch (e: Exception) {
-            AuthResult.Error("Gagal memperbarui sesi. Periksa koneksi server.")
+            AuthResult.Error(context.getString(R.string.err_update_profile_generic))
         }
     }
 
     suspend fun logout(): AuthResult<String> {
-        val accessToken = sessionManager.getAccessToken()
+        val refreshToken = sessionManager.getRefreshToken()
+        var serverConfirmed = false
         try {
-            if (!accessToken.isNullOrBlank()) {
-                api.logout("Bearer $accessToken")
+            if (!refreshToken.isNullOrBlank()) {
+                val res = authApi.logout(LogoutRequest(refreshToken))
+                serverConfirmed = res.isSuccessful
             }
         } catch (_: Exception) {
         } finally {
             sessionManager.clearSession()
         }
-        return AuthResult.Success("Logout berhasil.")
+        val msg = if (serverConfirmed) {
+            context.getString(R.string.msg_logout_success)
+        } else {
+            context.getString(R.string.msg_logout_offline)
+        }
+        return AuthResult.Success(msg)
     }
 }
