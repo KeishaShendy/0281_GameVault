@@ -1,3 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">GameVault</string>
+
+    <!-- Komponen Umum, State & Tombol -->
+    <string name="state_loading_default">Memuat data…</string>
+    <string name="state_error_title">Terjadi Kendala</string>
+    <string name="btn_retry">Coba Lagi</string>
+    <string name="btn_cancel">Batal</string>
+    <string name="btn_show_password">Lihat</string>
+    <string name="btn_hide_password">Tutup</string>
+    <string name="placeholder_dash">-</string>
+    <string name="cd_search_icon">Ikon pencarian</string>
+    <string name="cd_clear_search">Hapus kata kunci</string>
+    <string name="cd_back_to_dashboard">Kembali ke Dashboard</string>
+
+    <!-- SplashScreen -->
+    <string name="splash_checking_session">Memeriksa sesi pengguna…</string>
+    <string name="btn_go_to_login">Ke Halaman Login</string>
+
+    <!-- LoginScreen -->
+    <string name="login_title">Masuk GameVault</string>
+    <string name="login_subtitle">Kelola koleksi dan jurnal bermain video game Anda</string>
+    <string name="label_identifier">Email atau Username</string>
+    <string name="label_password">Kata Sandi</string>
+    <string name="btn_login">Masuk</string>
+    <string name="btn_to_register">Belum punya akun? Daftar sebagai Gamer</string>
+
+    <!-- RegisterScreen -->
+    <string name="register_title">Daftar Akun Gamer</string>
+    <string name="register_subtitle">Buat akun baru untuk mencatat jurnal bermain Anda</string>
+    <string name="label_full_name">Nama Lengkap</string>
+    <string name="label_username">Username</string>
+    <string name="label_email">Email</string>
+    <string name="label_password_min8">Kata Sandi (min. 8 karakter)</string>
+    <string name="btn_register">Daftar</string>
+    <string name="btn_back_to_login">Sudah punya akun? Kembali ke Masuk</string>
+
+    <!-- DashboardScreen -->
+    <string name="dashboard_title">GameVault Dashboard</string>
+    <string name="dashboard_greeting">Halo, %1$s</string>
+    <string name="dashboard_default_user">Pengguna</string>
+    <string name="dashboard_role_info">Peran Aktif: %1$s (%2$s)</string>
+    <string name="btn_profile_short">Profil</string>
+    <string name="btn_logout_short">Logout</string>
+    <string name="btn_manage_profile">Kelola Profil Saya</string>
+    <string name="btn_logout_full">Keluar (Logout)</string>
+
+    <!-- Dialog Konfirmasi Logout -->
+    <string name="dialog_logout_title">Konfirmasi Keluar</string>
+    <string name="dialog_logout_message">Apakah Anda yakin ingin keluar dari sesi GameVault?</string>
+    <string name="dialog_logout_confirm">Keluar</string>
+
+    <!-- Menu Role-Based UI Dashboard -->
+    <string name="dashboard_admin_section">Menu Administrator</string>
+    <string name="dashboard_gamer_section">Menu Gamer</string>
+    <string name="menu_users_title">Manajemen Pengguna (CRUDS 1)</string>
+    <string name="menu_users_subtitle">Dilanjutkan pada Pertemuan 13</string>
+    <string name="menu_genres_title">Manajemen Master Genre (CRUDS 2)</string>
+    <string name="menu_genres_subtitle">Dilanjutkan pada Pertemuan 13</string>
+    <string name="menu_games_title">Manajemen Katalog Game (CRUDS 3)</string>
+    <string name="menu_games_subtitle">Dilanjutkan pada Pertemuan 13–14</string>
+    <string name="menu_moderation_title">Pantau &amp; Moderasi Jurnal</string>
+    <string name="menu_moderation_subtitle">Dilanjutkan pada Pertemuan 14</string>
+    <string name="menu_catalog_gamer_title">Jelajah Master Genre &amp; Katalog Game</string>
+    <string name="menu_catalog_gamer_subtitle">Dilanjutkan pada Pertemuan 13–14</string>
+    <string name="menu_journals_title">Jurnal &amp; Review Bermain Saya (CRUDS 4)</string>
+    <string name="menu_journals_subtitle">Dilanjutkan pada Pertemuan 14</string>
+    <string name="menu_local_files_title">Arsip File Rekap Lokal .txt (CRUDS 5)</string>
+    <string name="menu_local_files_subtitle">Dilanjutkan pada Pertemuan 14</string>
+
+    <!-- ProfileScreen -->
+    <string name="profile_title">Profil Saya</string>
+    <string name="profile_info_title">Informasi Akun</string>
+    <string name="profile_email_format">Email: %1$s</string>
+    <string name="profile_role_format">Peran (RBAC): %1$s</string>
+    <string name="label_new_password_optional">Kata Sandi Baru (opsional, min. 8 karakter)</string>
+    <string name="helper_new_password">Kosongkan jika tidak ingin mengganti sandi. Mengganti sandi akan meminta login ulang.</string>
+    <string name="btn_save_profile">Simpan Perubahan Profil</string>
+
+    <!-- Pesan Validasi, Sukses & Error Jaringan -->
+    <string name="err_login_empty">Email/username dan kata sandi wajib diisi.</string>
+    <string name="err_password_min8">Kata sandi minimal 8 karakter.</string>
+    <string name="err_new_password_min8">Kata sandi baru minimal 8 karakter.</string>
+    <string name="err_register_empty">Semua kolom registrasi wajib diisi.</string>
+    <string name="err_email_invalid">Format alamat email tidak valid.</string>
+    <string name="err_profile_empty">Nama lengkap dan username wajib diisi.</string>
+    <string name="msg_register_success">Registrasi berhasil. Silakan masuk dengan akun Anda.</string>
+    <string name="msg_logout_success">Logout berhasil.</string>
+    <string name="msg_logout_offline">Anda telah keluar dari perangkat ini (pencabutan sesi server belum terkonfirmasi).</string>
+    <string name="err_network_server">Gagal terhubung ke server. Pastikan XAMPP dan API aktif.</string>
+    <string name="err_network_verify_session">Tidak dapat terhubung ke server. Periksa koneksi atau nyalakan backend.</string>
+    <string name="err_network_update_profile">Gagal terhubung ke server. Perubahan profil belum tersimpan.</string>
+    <string name="err_register_failed_code">Registrasi gagal (%1$d).</string>
+    <string name="err_register_generic">Terjadi kesalahan saat memproses registrasi.</string>
+    <string name="err_login_failed">Login gagal. Periksa kredensial Anda.</string>
+    <string name="err_login_generic">Terjadi kesalahan saat memproses login.</string>
+    <string name="err_verify_session_code">Gagal memverifikasi sesi (%1$d).</string>
+    <string name="err_verify_session_generic">Terjadi kesalahan saat memverifikasi sesi.</string>
+    <string name="err_session_expired">Sesi berakhir. Silakan masuk kembali.</string>
+    <string name="err_update_profile_code">Gagal memperbarui profil (%1$d).</string>
+    <string name="err_update_profile_generic">Terjadi kesalahan saat memperbarui profil.</string>
 </resources>
