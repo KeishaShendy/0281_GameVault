@@ -10,12 +10,14 @@ import com.example.gamevault.ui.auth.DashboardScreen
 import com.example.gamevault.ui.auth.LoginScreen
 import com.example.gamevault.ui.auth.RegisterScreen
 import com.example.gamevault.ui.auth.SplashScreen
+import com.example.gamevault.ui.profile.ProfileScreen
 
 object Routes {
     const val SPLASH = "splash"
     const val LOGIN = "login"
     const val REGISTER = "register"
     const val DASHBOARD = "dashboard"
+    const val PROFILE = "profile"
 }
 
 @Composable
@@ -39,7 +41,6 @@ fun AppNavigation() {
                 }
             )
         }
-
         composable(Routes.LOGIN) {
             LoginScreen(
                 viewModel = authViewModel,
@@ -53,23 +54,29 @@ fun AppNavigation() {
                 }
             )
         }
-
         composable(Routes.REGISTER) {
             RegisterScreen(
                 viewModel = authViewModel,
-                onRegisterSuccess = {
-                    navController.popBackStack()
-                },
-                onNavigateBackToLogin = {
-                    navController.popBackStack()
-                }
+                onRegisterSuccess = { navController.popBackStack() },
+                onNavigateBackToLogin = { navController.popBackStack() }
             )
         }
-
         composable(Routes.DASHBOARD) {
             DashboardScreen(
                 viewModel = authViewModel,
+                onOpenProfile = { navController.navigate(Routes.PROFILE) },
                 onLoggedOut = {
+                    navController.navigate(Routes.LOGIN) {
+                        popUpTo(Routes.DASHBOARD) { inclusive = true }
+                    }
+                }
+            )
+        }
+        composable(Routes.PROFILE) {
+            ProfileScreen(
+                authViewModel = authViewModel,
+                onNavigateBack = { navController.popBackStack() },
+                onRequireRelogin = {
                     navController.navigate(Routes.LOGIN) {
                         popUpTo(Routes.DASHBOARD) { inclusive = true }
                     }
