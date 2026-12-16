@@ -19,12 +19,10 @@ class TokenAuthenticator(
             return null
         }
 
-        // Batas maksimal 1x retry
         if (responseCount(response) >= 2) {
             return null
         }
 
-        // Single-Flight Lock untuk mencegah race condition saat 401 paralel
         synchronized(this) {
             val failedHeader = response.request.header("Authorization")
             val currentAccessToken = runBlocking { sessionManager.getAccessToken() }
@@ -38,6 +36,7 @@ class TokenAuthenticator(
             val refreshToken = runBlocking { sessionManager.getRefreshToken() }
             if (refreshToken.isNullOrBlank()) {
                 runBlocking { sessionManager.clearSession() }
+                SessionManager.notifySessionExpired()
                 return null
             }
 
@@ -56,6 +55,7 @@ class TokenAuthenticator(
                         .build()
                 } else {
                     runBlocking { sessionManager.clearSession() }
+                    SessionManager.notifySessionExpired()
                     null
                 }
             } catch (e: IOException) {

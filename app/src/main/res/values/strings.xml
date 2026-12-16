@@ -7,12 +7,20 @@
     <string name="state_error_title">Terjadi Kendala</string>
     <string name="btn_retry">Coba Lagi</string>
     <string name="btn_cancel">Batal</string>
+    <string name="btn_add">Tambah</string>
+    <string name="btn_edit">Ubah</string>
+    <string name="btn_delete">Hapus</string>
+    <string name="btn_save">Simpan</string>
     <string name="btn_show_password">Lihat</string>
     <string name="btn_hide_password">Tutup</string>
     <string name="placeholder_dash">-</string>
     <string name="cd_search_icon">Ikon pencarian</string>
     <string name="cd_clear_search">Hapus kata kunci</string>
     <string name="cd_back_to_dashboard">Kembali ke Dashboard</string>
+    <string name="cd_back">Kembali</string>
+    <string name="cd_add">Tambah data</string>
+    <string name="cd_edit">Ubah data</string>
+    <string name="cd_delete">Hapus data</string>
 
     <!-- SplashScreen -->
     <string name="splash_checking_session">Memeriksa sesi pengguna…</string>
@@ -55,15 +63,17 @@
     <string name="dashboard_admin_section">Menu Administrator</string>
     <string name="dashboard_gamer_section">Menu Gamer</string>
     <string name="menu_users_title">Manajemen Pengguna (CRUDS 1)</string>
-    <string name="menu_users_subtitle">Dilanjutkan pada Pertemuan 13</string>
+    <string name="menu_users_subtitle">Kelola akun Admin &amp; Gamer serta hak akses</string>
     <string name="menu_genres_title">Manajemen Master Genre (CRUDS 2)</string>
-    <string name="menu_genres_subtitle">Dilanjutkan pada Pertemuan 13</string>
+    <string name="menu_genres_subtitle">Kelola kategori genre video game</string>
     <string name="menu_games_title">Manajemen Katalog Game (CRUDS 3)</string>
-    <string name="menu_games_subtitle">Dilanjutkan pada Pertemuan 13–14</string>
+    <string name="menu_games_subtitle">Kelola judul game dan relasi genre</string>
     <string name="menu_moderation_title">Pantau &amp; Moderasi Jurnal</string>
     <string name="menu_moderation_subtitle">Dilanjutkan pada Pertemuan 14</string>
-    <string name="menu_catalog_gamer_title">Jelajah Master Genre &amp; Katalog Game</string>
-    <string name="menu_catalog_gamer_subtitle">Dilanjutkan pada Pertemuan 13–14</string>
+    <string name="menu_genre_gamer_title">Daftar Master Genre (CRUDS 2)</string>
+    <string name="menu_genre_gamer_subtitle">Lihat dan cari kategori genre video game</string>
+    <string name="menu_game_gamer_title">Katalog Judul Game (CRUDS 3)</string>
+    <string name="menu_game_gamer_subtitle">Jelajah, cari, dan filter judul game per genre</string>
     <string name="menu_journals_title">Jurnal &amp; Review Bermain Saya (CRUDS 4)</string>
     <string name="menu_journals_subtitle">Dilanjutkan pada Pertemuan 14</string>
     <string name="menu_local_files_title">Arsip File Rekap Lokal .txt (CRUDS 5)</string>
@@ -77,6 +87,62 @@
     <string name="label_new_password_optional">Kata Sandi Baru (opsional, min. 8 karakter)</string>
     <string name="helper_new_password">Kosongkan jika tidak ingin mengganti sandi. Mengganti sandi akan meminta login ulang.</string>
     <string name="btn_save_profile">Simpan Perubahan Profil</string>
+
+    <!-- CRUDS 1: Manajemen Pengguna (Admin) -->
+    <string name="users_title">Manajemen Pengguna</string>
+    <string name="users_search_placeholder">Cari nama, username, atau email…</string>
+    <string name="users_empty_title">Data Pengguna Kosong</string>
+    <string name="users_empty_subtitle">Belum ada akun pengguna yang sesuai dengan kata kunci.</string>
+    <string name="user_detail_title">Detail Pengguna</string>
+    <string name="user_add_title">Tambah Pengguna Baru</string>
+    <string name="user_edit_title">Ubah Data Pengguna</string>
+    <string name="label_role">Peran Pengguna (Role)</string>
+    <string name="role_admin">ADMIN</string>
+    <string name="role_gamer">GAMER</string>
+    <string name="user_self_badge">Akun Anda</string>
+    <string name="user_self_delete_note">Akun yang sedang Anda gunakan tidak dapat dihapus atau diturunkan perannya.</string>
+    <string name="dialog_delete_user_title">Hapus Akun Pengguna?</string>
+    <string name="dialog_delete_user_message">Peringatan: Menghapus akun \"%1$s\" akan ikut menghapus seluruh data Jurnal Bermain dan sesi login milik akun ini secara permanen (CASCADE). Lanjutkan?</string>
+    <string name="err_user_form_empty">Nama lengkap, username, dan email wajib diisi.</string>
+    <string name="err_user_password_required">Kata sandi minimal 8 karakter wajib diisi untuk akun baru.</string>
+
+    <!-- CRUDS 2: Master Genre -->
+    <string name="genres_title">Master Genre Game</string>
+    <string name="genres_search_placeholder">Cari nama genre…</string>
+    <string name="genres_empty_title">Data Genre Kosong</string>
+    <string name="genres_empty_subtitle">Belum ada kategori genre yang sesuai dengan kata kunci.</string>
+    <string name="genre_detail_title">Detail Genre</string>
+    <string name="genre_add_title">Tambah Genre Baru</string>
+    <string name="genre_edit_title">Ubah Data Genre</string>
+    <string name="label_genre_name">Nama Genre</string>
+    <string name="label_genre_description">Deskripsi Genre (opsional)</string>
+    <string name="genre_no_description">Belum ada deskripsi untuk genre ini.</string>
+    <string name="dialog_delete_genre_title">Hapus Genre?</string>
+    <string name="dialog_delete_genre_message">Apakah Anda yakin ingin menghapus genre \"%1$s\"? Penghapusan akan ditolak jika genre masih digunakan oleh Katalog Game.</string>
+    <string name="err_genre_name_empty">Nama genre wajib diisi.</string>
+
+    <!-- CRUDS 3: Katalog Judul Game -->
+    <string name="games_title">Katalog Judul Game</string>
+    <string name="games_search_placeholder">Cari judul game atau platform…</string>
+    <string name="filter_all_genres">Semua Genre</string>
+    <string name="games_empty_title">Katalog Game Kosong</string>
+    <string name="games_empty_subtitle">Belum ada judul game yang cocok dengan pencarian atau filter genre.</string>
+    <string name="game_detail_title">Detail Judul Game</string>
+    <string name="game_add_title">Tambah Judul Game</string>
+    <string name="game_edit_title">Ubah Judul Game</string>
+    <string name="label_game_title">Judul Game</string>
+    <string name="label_game_genre">Pilih Genre</string>
+    <string name="label_game_platform">Platform (mis. PC, PS5, Android, Switch)</string>
+    <string name="label_game_release_year">Tahun Rilis (1970 – %1$d)</string>
+    <string name="label_game_developer">Developer / Studio</string>
+    <string name="label_game_synopsis">Sinopsis (opsional)</string>
+    <string name="game_no_synopsis">Belum ada sinopsis untuk judul game ini.</string>
+    <string name="game_meta_format">%1$s • %2$s (%3$d)</string>
+    <string name="game_developer_format">Developer: %1$s</string>
+    <string name="dialog_delete_game_title">Hapus Judul Game?</string>
+    <string name="dialog_delete_game_message">Apakah Anda yakin ingin menghapus \"%1$s\" dari katalog? Penghapusan akan ditolak jika game masih dirujuk pada Jurnal Bermain.</string>
+    <string name="err_game_fields_empty">Judul game, genre, platform, tahun rilis, dan developer wajib diisi.</string>
+    <string name="err_game_year_range">Tahun rilis harus berupa angka bulat antara 1970 sampai %1$d.</string>
 
     <!-- Pesan Validasi, Sukses & Error Jaringan -->
     <string name="err_login_empty">Email/username dan kata sandi wajib diisi.</string>
@@ -97,7 +163,9 @@
     <string name="err_login_generic">Terjadi kesalahan saat memproses login.</string>
     <string name="err_verify_session_code">Gagal memverifikasi sesi (%1$d).</string>
     <string name="err_verify_session_generic">Terjadi kesalahan saat memverifikasi sesi.</string>
-    <string name="err_session_expired">Sesi berakhir. Silakan masuk kembali.</string>
+    <string name="err_session_expired">Sesi Anda telah berakhir atau dicabut. Silakan masuk kembali.</string>
     <string name="err_update_profile_code">Gagal memperbarui profil (%1$d).</string>
     <string name="err_update_profile_generic">Terjadi kesalahan saat memperbarui profil.</string>
+    <string name="err_network_generic">Gagal terhubung ke server. Pastikan XAMPP dan API aktif.</string>
+    <string name="err_unknown_generic">Terjadi kesalahan saat memproses permintaan.</string>
 </resources>
