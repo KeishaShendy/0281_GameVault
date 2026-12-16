@@ -11,9 +11,9 @@ Aplikasi mobile Android berbasis murni **Jetpack Compose** dan arsitektur **MVVM
 
 ## Status Fitur (Feature Checklist)
 - [x] Fitur 1 — Autentikasi & Otorisasi JWT (`Login`, `Register`, `Single-Flight Refresh Token Rotation`, `Logout`, *Role-Based UI*)
-- [ ] Fitur 2 — CRUDS 1: Manajemen Pengguna & Profil (`users`) *(Profil pribadi `/users/me` selesai; manajemen akun Admin dilanjutkan Pertemuan 13)*
-- [ ] Fitur 3 — CRUDS 2: Manajemen Data Master Genre (`genres`)
-- [ ] Fitur 4 — CRUDS 3: Manajemen Katalog Judul Game (`games`)
+- [x] Fitur 2 — CRUDS 1: Manajemen Pengguna & Profil (`users`)
+- [x] Fitur 3 — CRUDS 2: Manajemen Data Master Genre (`genres`)
+- [x] Fitur 4 — CRUDS 3: Manajemen Katalog Judul Game (`games`)
 - [ ] Fitur 5 — CRUDS 4: Manajemen Jurnal & Review Bermain (`journals`)
 - [ ] Fitur 6 — CRUDS 5: Manajemen File Rekap Jurnal Lokal `.txt` (*Simpan & Baca File Lokal*)
 
@@ -38,3 +38,11 @@ Berikut adalah linimasa pengembangan aplikasi mobile **GameVault** berdasarkan r
 - **Penyelarasan Jaringan JWT & Single-Flight Refresh** (`81c6fc0`, `177a339`): Penyesuaian DTO dan `AuthRepository` ke format respons JSON standar SRS Final v1.3 (`ApiResponse<T>`), penambahan `AuthInterceptor` dan `TokenAuthenticator` (*Single-Flight Lock*, maksimal 1x retry), pembersihan sesi otomatis saat dekripsi Android Keystore gagal, serta penghapusan log token sensitif pada `ApiClient.kt`.
 - **Komponen Global & Penyelarasan Autentikasi UI** (`f3d5236`, `d402870`): Pembuatan komponen Jetpack Compose *reusable* (`LoadingStateView`, `EmptyStateView`, `ErrorStateView`, `AppSearchBar`, `ConfirmDialog`), penerapan validasi kata sandi minimal 8 karakter, serta penanganan kondisi *offline* pada `SplashScreen`.
 - **Fondasi Modul Profil Saya & Navigasi** (`e526866`): Implementasi `ProfileViewModel` dan `ProfileScreen` untuk melihat serta memperbarui profil akun (`GET/PUT /api/users/me`) dengan pengalihan login ulang otomatis saat kata sandi diubah, terintegrasi pada `DashboardScreen`, `AppNavigation`, dan `MainActivity`.
+
+### 📅 Pertemuan 13 (Minggu 4 — 16 Desember 2026)
+- **Global Session Redirect & Resource Values CRUDS 1–3** (`c8f87c7`): Penambahan event sesi berakhir global pada `SessionManager` dan `TokenAuthenticator` untuk pengalihan otomatis ke layar Login saat refresh token gagal (REQ-8), serta pemusatan seluruh label, pesan validasi, dan dimensi CRUDS 1–3 pada `res/values/strings.xml` dan `dimens.xml`.
+- **Layer Jaringan & Repository CRUDS 1–3** (`0488275`, `68ee569`): Pembuatan DTO (`CatalogModels.kt`), endpoint Retrofit (`UserApiService`, `GenreApiService`, `GameApiService`), pendaftaran layanan pada `ApiClient`, serta implementasi `RepositoryHelper`, `UserRepository`, `GenreRepository`, dan `GameRepository`.
+- **CRUDS 1 Manajemen Pengguna Admin** (`7a63350`): Implementasi `UserViewModel` dan layar Compose (`UserListScreen`, `UserDetailScreen`, `UserFormScreen`) dengan pencarian akun, pemilihan peran Admin/Gamer, proteksi akun aktif sendiri, serta `ConfirmDialog` peringatan penghapusan permanen (*CASCADE*).
+- **CRUDS 2 Manajemen Data Master Genre** (`233a265`): Implementasi `GenreViewModel` dan layar Compose (`GenreListScreen`, `GenreDetailScreen`, `GenreFormScreen`) dengan *Role-Based UI* (Admin CRUDS penuh; Gamer baca, detail, dan cari).
+- **CRUDS 3 Manajemen Katalog Judul Game** (`8bd0b36`): Implementasi `GameViewModel` dan layar Compose (`GameListScreen`, `GameDetailScreen`, `GameFormScreen`) dengan pencarian judul/platform, filter *chip* berdasarkan genre, *dropdown* genre, dan validasi dinamis tahun rilis (`1970` s.d. tahun berjalan + 1).
+- **Integrasi Dashboard & Navigasi Penuh** (`658b4a7`): Penautan seluruh menu CRUDS 1–3 pada `DashboardScreen` serta pendaftaran rute dan pemantau *global session expired* pada `AppNavigation`.
