@@ -1,5 +1,6 @@
 package com.example.gamevault.ui.auth
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -16,6 +17,9 @@ import com.example.gamevault.ui.components.ConfirmDialog
 fun DashboardScreen(
     viewModel: AuthViewModel,
     onOpenProfile: () -> Unit,
+    onOpenUsers: () -> Unit,
+    onOpenGenres: () -> Unit,
+    onOpenGames: () -> Unit,
     onLoggedOut: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -94,15 +98,18 @@ fun DashboardScreen(
                 )
                 RoleMenuCard(
                     title = stringResource(R.string.menu_users_title),
-                    subtitle = stringResource(R.string.menu_users_subtitle)
+                    subtitle = stringResource(R.string.menu_users_subtitle),
+                    onClick = onOpenUsers
                 )
                 RoleMenuCard(
                     title = stringResource(R.string.menu_genres_title),
-                    subtitle = stringResource(R.string.menu_genres_subtitle)
+                    subtitle = stringResource(R.string.menu_genres_subtitle),
+                    onClick = onOpenGenres
                 )
                 RoleMenuCard(
                     title = stringResource(R.string.menu_games_title),
-                    subtitle = stringResource(R.string.menu_games_subtitle)
+                    subtitle = stringResource(R.string.menu_games_subtitle),
+                    onClick = onOpenGames
                 )
                 RoleMenuCard(
                     title = stringResource(R.string.menu_moderation_title),
@@ -114,8 +121,14 @@ fun DashboardScreen(
                     style = MaterialTheme.typography.titleMedium
                 )
                 RoleMenuCard(
-                    title = stringResource(R.string.menu_catalog_gamer_title),
-                    subtitle = stringResource(R.string.menu_catalog_gamer_subtitle)
+                    title = stringResource(R.string.menu_genre_gamer_title),
+                    subtitle = stringResource(R.string.menu_genre_gamer_subtitle),
+                    onClick = onOpenGenres
+                )
+                RoleMenuCard(
+                    title = stringResource(R.string.menu_game_gamer_title),
+                    subtitle = stringResource(R.string.menu_game_gamer_subtitle),
+                    onClick = onOpenGames
                 )
                 RoleMenuCard(
                     title = stringResource(R.string.menu_journals_title),
@@ -142,8 +155,16 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun RoleMenuCard(title: String, subtitle: String) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+private fun RoleMenuCard(
+    title: String,
+    subtitle: String,
+    onClick: (() -> Unit)? = null
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+    ) {
         Column(modifier = Modifier.padding(dimensionResource(R.dimen.padding_card_item))) {
             Text(text = title, style = MaterialTheme.typography.titleSmall)
             Spacer(modifier = Modifier.height(dimensionResource(R.dimen.spacing_xxs)))
