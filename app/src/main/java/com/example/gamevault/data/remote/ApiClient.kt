@@ -26,7 +26,6 @@ object ApiClient {
 
             sessionManager = SessionManager(context.applicationContext)
 
-            // Level BASIC mencatat method, URL, status HTTP, dan durasi tanpa mencetak token ke Logcat
             val safeLogger = HttpLoggingInterceptor().apply {
                 level = HttpLoggingInterceptor.Level.BASIC
             }
@@ -75,5 +74,17 @@ object ApiClient {
         get() {
             check(isInitialized) { "ApiClient.init(context) must be called first." }
             return retrofit.create(UserApiService::class.java)
+        }
+
+    val genreService: GenreApiService
+        get() {
+            check(isInitialized) { "ApiClient.init(context) must be called first." }
+            return retrofit.create(GenreApiService::class.java)
+        }
+
+    val gameService: GameApiService
+        get() {
+            check(isInitialized) { "ApiClient.init(context) must be called first." }
+            return retrofit.create(GameApiService::class.java)
         }
 }
