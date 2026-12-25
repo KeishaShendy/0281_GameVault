@@ -87,4 +87,10 @@ object ApiClient {
             check(isInitialized) { "ApiClient.init(context) must be called first." }
             return retrofit.create(GameApiService::class.java)
         }
+
+    val journalService: JournalApiService
+        get() {
+            check(isInitialized) { "ApiClient.init(context) must be called first." }
+            return retrofit.create(JournalApiService::class.java)
+        }
 }
