@@ -1,10 +1,12 @@
 package com.example.gamevault.ui.navigation
 
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -26,6 +28,13 @@ import com.example.gamevault.ui.genres.GenreDetailScreen
 import com.example.gamevault.ui.genres.GenreFormScreen
 import com.example.gamevault.ui.genres.GenreListScreen
 import com.example.gamevault.ui.genres.GenreViewModel
+import com.example.gamevault.ui.journals.JournalDetailScreen
+import com.example.gamevault.ui.journals.JournalFormScreen
+import com.example.gamevault.ui.journals.JournalListScreen
+import com.example.gamevault.ui.journals.JournalViewModel
+import com.example.gamevault.ui.localfiles.LocalFileListScreen
+import com.example.gamevault.ui.localfiles.LocalFileReaderEditScreen
+import com.example.gamevault.ui.localfiles.LocalFileViewModel
 import com.example.gamevault.ui.profile.ProfileScreen
 import com.example.gamevault.ui.users.UserDetailScreen
 import com.example.gamevault.ui.users.UserFormScreen
@@ -54,32 +63,48 @@ object Routes {
     const val GAME_ADD = "games/add"
     const val GAME_EDIT = "games/edit/{gameId}"
 
+    const val JOURNAL_LIST = "journals"
+    const val JOURNAL_DETAIL = "journals/detail/{journalId}"
+    const val JOURNAL_ADD = "journals/add"
+    const val JOURNAL_EDIT = "journals/edit/{journalId}"
+
+    const val LOCAL_FILE_LIST = "localfiles"
+    const val LOCAL_FILE_DETAIL = "localfiles/detail/{fileName}"
+
     fun userDetail(id: Int) = "users/detail/$id"
     fun userEdit(id: Int) = "users/edit/$id"
     fun genreDetail(id: Int) = "genres/detail/$id"
     fun genreEdit(id: Int) = "genres/edit/$id"
     fun gameDetail(id: Int) = "games/detail/$id"
     fun gameEdit(id: Int) = "games/edit/$id"
+    fun journalDetail(id: Int) = "journals/detail/$id"
+    fun journalEdit(id: Int) = "journals/edit/$id"
+    fun localFileDetail(fileName: String) = "localfiles/detail/${Uri.encode(fileName)}"
 }
 
 @Composable
 fun AppNavigation() {
     val navController = rememberNavController()
-    val context = LocalContext.current
     val authViewModel: AuthViewModel = viewModel()
     val userViewModel: UserViewModel = viewModel()
     val genreViewModel: GenreViewModel = viewModel()
     val gameViewModel: GameViewModel = viewModel()
+    val journalViewModel: JournalViewModel = viewModel()
+    val localFileViewModel: LocalFileViewModel = viewModel()
 
     val authState by authViewModel.uiState.collectAsState()
     val currentUser = authState.currentUser
     val isAdmin = currentUser?.role == "ADMIN"
     val currentUserId = currentUser?.id ?: -1
+    val currentUserName = currentUser?.fullName ?: "Gamer"
+    val sessionExpiredMessage by rememberUpdatedState(
+        stringResource(R.string.err_session_expired)
+    )
 
     // REQ-8: Tangani sesi berakhir / dicabut dari layar mana pun secara global
     LaunchedEffect(Unit) {
         SessionManager.sessionExpiredEvents.collect {
-            authViewModel.forceLogoutState(context.getString(R.string.err_session_expired))
+            authViewModel.forceLogoutState(sessionExpiredMessage)
             navController.navigate(Routes.LOGIN) {
                 popUpTo(0) { inclusive = true }
             }
@@ -126,9 +151,11 @@ fun AppNavigation() {
             DashboardScreen(
                 viewModel = authViewModel,
                 onOpenProfile = { navController.navigate(Routes.PROFILE) },
-                onOpenUsers = { navController.navigate(Routes.USER_LIST) },
+                onOpenUsers = { if (isAdmin) navController.navigate(Routes.USER_LIST) },
                 onOpenGenres = { navController.navigate(Routes.GENRE_LIST) },
                 onOpenGames = { navController.navigate(Routes.GAME_LIST) },
+                onOpenJournals = { navController.navigate(Routes.JOURNAL_LIST) },
+                onOpenLocalFiles = { if (!isAdmin) navController.navigate(Routes.LOCAL_FILE_LIST) },
                 onLoggedOut = {
                     navController.navigate(Routes.LOGIN) {
                         popUpTo(Routes.DASHBOARD) { inclusive = true }
@@ -272,6 +299,76 @@ fun AppNavigation() {
             GameFormScreen(
                 viewModel = gameViewModel,
                 editGameId = gameId,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        // === CRUDS 4: Jurnal & Review Bermain ===
+        composable(Routes.JOURNAL_LIST) {
+            JournalListScreen(
+                viewModel = journalViewModel,
+                isAdmin = isAdmin,
+                currentUserId = currentUserId,
+                currentUserName = currentUserName,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenDetail = { id -> navController.navigate(Routes.journalDetail(id)) },
+                onOpenAdd = { navController.navigate(Routes.JOURNAL_ADD) }
+            )
+        }
+        composable(
+            route = Routes.JOURNAL_DETAIL,
+            arguments = listOf(navArgument("journalId") { type = NavType.IntType })
+        ) { backStackEntry ->
+            val journalId = backStackEntry.arguments?.getInt("journalId") ?: 0
+            JournalDetailScreen(
+                viewModel = journalViewModel,
+                journalId = journalId,
+                isAdmin = isAdmin,
+                currentUserId = currentUserId,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenEdit = { id -> navController.navigate(Routes.journalEdit(id)) }
+            )
+        }
+        composable(Routes.JOURNAL_ADD) {
+            JournalFormScreen(
+                viewModel = journalViewModel,
+                editJournalId = null,
+                isAdmin = isAdmin,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+        composable(
+            route = Routes.JOURNAL_EDIT,
+            arguments = listOf(navArgument("journalId") { type = NavType.IntType })
+        ) { backStackEntry ->
+            val journalId = backStackEntry.arguments?.getInt("journalId") ?: 0
+            JournalFormScreen(
+                viewModel = journalViewModel,
+                editJournalId = journalId,
+                isAdmin = isAdmin,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        // === CRUDS 5: File Rekap Lokal .txt (Khusus Gamer, Luring) ===
+        composable(Routes.LOCAL_FILE_LIST) {
+            LocalFileListScreen(
+                viewModel = localFileViewModel,
+                currentUserId = currentUserId,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenDetail = { name -> navController.navigate(Routes.localFileDetail(name)) }
+            )
+        }
+        composable(
+            route = Routes.LOCAL_FILE_DETAIL,
+            arguments = listOf(navArgument("fileName") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val encodedName = backStackEntry.arguments?.getString("fileName") ?: ""
+            val decodedName = Uri.decode(encodedName)
+            LocalFileReaderEditScreen(
+                viewModel = localFileViewModel,
+                currentUserId = currentUserId,
+                initialFileName = decodedName,
                 onNavigateBack = { navController.popBackStack() }
             )
         }
