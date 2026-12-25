@@ -14,8 +14,8 @@ Aplikasi mobile Android berbasis murni **Jetpack Compose** dan arsitektur **MVVM
 - [x] Fitur 2 — CRUDS 1: Manajemen Pengguna & Profil (`users`)
 - [x] Fitur 3 — CRUDS 2: Manajemen Data Master Genre (`genres`)
 - [x] Fitur 4 — CRUDS 3: Manajemen Katalog Judul Game (`games`)
-- [ ] Fitur 5 — CRUDS 4: Manajemen Jurnal & Review Bermain (`journals`)
-- [ ] Fitur 6 — CRUDS 5: Manajemen File Rekap Jurnal Lokal `.txt` (*Simpan & Baca File Lokal*)
+- [x] Fitur 5 — CRUDS 4: Manajemen Jurnal & Review Bermain (`journals`)
+- [x] Fitur 6 — CRUDS 5: Manajemen File Rekap Jurnal Lokal `.txt` (*Simpan & Baca File Lokal*)
 
 ---
 
@@ -46,3 +46,12 @@ Berikut adalah linimasa pengembangan aplikasi mobile **GameVault** berdasarkan r
 - **CRUDS 2 Manajemen Data Master Genre** (`233a265`): Implementasi `GenreViewModel` dan layar Compose (`GenreListScreen`, `GenreDetailScreen`, `GenreFormScreen`) dengan *Role-Based UI* (Admin CRUDS penuh; Gamer baca, detail, dan cari).
 - **CRUDS 3 Manajemen Katalog Judul Game** (`8bd0b36`): Implementasi `GameViewModel` dan layar Compose (`GameListScreen`, `GameDetailScreen`, `GameFormScreen`) dengan pencarian judul/platform, filter *chip* berdasarkan genre, *dropdown* genre, dan validasi dinamis tahun rilis (`1970` s.d. tahun berjalan + 1).
 - **Integrasi Dashboard & Navigasi Penuh** (`658b4a7`): Penautan seluruh menu CRUDS 1–3 pada `DashboardScreen` serta pendaftaran rute dan pemantau *global session expired* pada `AppNavigation`.
+
+### 📅 Pertemuan 14 (Minggu 5 — 25 Desember 2026)
+- **Validator & Resource Values CRUDS 4–5** (`0182832`): Penambahan `JournalValidator.kt` (validasi tanggal kalender & input jurnal) dan `LocalFileValidator.kt` (pencegahan nama ilegal & *path traversal*), serta pemusatan seluruh teks antarmuka dan pesan validasi CRUDS 4–5 pada `res/values/strings.xml`.
+- **Layer Jaringan & Repository CRUDS 4** (`ee8445d`): Pembuatan DTO (`JournalModels.kt`), endpoint Retrofit (`JournalApiService.kt`), pendaftaran layanan pada `ApiClient.kt`, serta implementasi `JournalRepository.kt` untuk operasi `journals`.
+- **Repository CRUDS 5 File Rekap Lokal `.txt`** (`ffa1987`): Implementasi `LocalJournalFileRepository.kt` untuk penyimpanan, pembacaan, penyuntingan, dan penghapusan berkas rekap jurnal `.txt` secara luring yang terisolasi per akun pengguna.
+- **CRUDS 4 Jurnal & Review Bermain** (`30f0068`): Implementasi `JournalViewModel` dan layar Compose (`JournalListScreen`, `JournalDetailScreen`, `JournalFormScreen` pada `JournalScreens.kt`) dengan pencarian, filter *chip* status bermain, ekspor rekap `.txt`, serta mode pantau dan moderasi hapus bagi Admin.
+- **CRUDS 5 UI Arsip & Pembaca-Editor File Lokal** (`cdf4da2`): Implementasi `LocalFileViewModel` dan layar Compose (`LocalFileListScreen`, `LocalFileReaderEditScreen` pada `LocalFileScreens.kt`) khusus Gamer untuk mengelola berkas rekap `.txt` secara luring.
+- **Pembaruan UI Tahap 1 Tanpa Hardcode** (`9f5096c`): Pembaruan palet warna `colors.xml` dan dimensi `dimens.xml` (`gv_*`) tanpa mengubah `ui/theme/`, penyempurnaan komponen global pada `CommonComponents.kt` (`StatusPillBadge`, `PlayStatusBadge`, `RatingStarsRow`, `MenuIconBox`, serta aksi sekunder pada `ErrorStateView`), dan pembaruan `DashboardScreen.kt` dengan *hero card* bergradasi serta kartu menu berikon warna.
+- **Integrasi Navigasi CRUDS 4–5 & Perbaikan Inisialisasi** (`1cb97fc`): Penambahan inisialisasi `ApiClient.init(applicationContext)` pada `MainActivity.kt` untuk mengatasi `IllegalStateException` saat login, penautan seluruh rute CRUDS 4–5 beserta *role guard* pada `AppNavigation.kt`, serta perbaikan lint `stringResource` untuk pesan sesi berakhir global.
