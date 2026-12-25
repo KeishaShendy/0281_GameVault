@@ -24,4 +24,33 @@
     <dimen name="button_height">48dp</dimen>
     <dimen name="progress_size_small">20dp</dimen>
     <dimen name="progress_stroke_small">2dp</dimen>
+
+    <!-- GameVault UI Dimensions (Tanpa Hardcode .dp) -->
+    <dimen name="gv_loading_stroke">3dp</dimen>
+    <dimen name="gv_border_thin">1dp</dimen>
+    <dimen name="gv_elevation_card">2dp</dimen>
+    <dimen name="gv_elevation_hero">4dp</dimen>
+
+    <dimen name="gv_radius_xs">10dp</dimen>
+    <dimen name="gv_radius_sm">12dp</dimen>
+    <dimen name="gv_radius_md">14dp</dimen>
+    <dimen name="gv_radius_lg">18dp</dimen>
+    <dimen name="gv_radius_xl">24dp</dimen>
+
+    <dimen name="gv_icon_xs">16dp</dimen>
+    <dimen name="gv_icon_sm">18dp</dimen>
+    <dimen name="gv_icon_logo">20dp</dimen>
+    <dimen name="gv_icon_hero">22dp</dimen>
+    <dimen name="gv_icon_md">24dp</dimen>
+    <dimen name="gv_icon_error">34dp</dimen>
+    <dimen name="gv_icon_lg">36dp</dimen>
+
+    <dimen name="gv_logo_box">36dp</dimen>
+    <dimen name="gv_hero_badge_box">40dp</dimen>
+    <dimen name="gv_icon_circle_md">64dp</dimen>
+    <dimen name="gv_icon_circle_lg">72dp</dimen>
+
+    <dimen name="gv_badge_pad_h">10dp</dimen>
+    <dimen name="gv_badge_pad_v">4dp</dimen>
+    <dimen name="gv_spacing_micro">2dp</dimen>
 </resources>
