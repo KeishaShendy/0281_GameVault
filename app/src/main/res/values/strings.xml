@@ -69,15 +69,15 @@
     <string name="menu_games_title">Manajemen Katalog Game (CRUDS 3)</string>
     <string name="menu_games_subtitle">Kelola judul game dan relasi genre</string>
     <string name="menu_moderation_title">Pantau &amp; Moderasi Jurnal</string>
-    <string name="menu_moderation_subtitle">Dilanjutkan pada Pertemuan 14</string>
+    <string name="menu_moderation_subtitle">Pantau seluruh jurnal pengguna dan lakukan moderasi hapus</string>
     <string name="menu_genre_gamer_title">Daftar Master Genre (CRUDS 2)</string>
     <string name="menu_genre_gamer_subtitle">Lihat dan cari kategori genre video game</string>
     <string name="menu_game_gamer_title">Katalog Judul Game (CRUDS 3)</string>
     <string name="menu_game_gamer_subtitle">Jelajah, cari, dan filter judul game per genre</string>
     <string name="menu_journals_title">Jurnal &amp; Review Bermain Saya (CRUDS 4)</string>
-    <string name="menu_journals_subtitle">Dilanjutkan pada Pertemuan 14</string>
+    <string name="menu_journals_subtitle">Catat, cari, filter status, dan ekspor review bermain Anda</string>
     <string name="menu_local_files_title">Arsip File Rekap Lokal .txt (CRUDS 5)</string>
-    <string name="menu_local_files_subtitle">Dilanjutkan pada Pertemuan 14</string>
+    <string name="menu_local_files_subtitle">Baca, cari, ubah, dan hapus berkas rekap .txt secara luring</string>
 
     <!-- ProfileScreen -->
     <string name="profile_title">Profil Saya</string>
@@ -143,6 +143,76 @@
     <string name="dialog_delete_game_message">Apakah Anda yakin ingin menghapus \"%1$s\" dari katalog? Penghapusan akan ditolak jika game masih dirujuk pada Jurnal Bermain.</string>
     <string name="err_game_fields_empty">Judul game, genre, platform, tahun rilis, dan developer wajib diisi.</string>
     <string name="err_game_year_range">Tahun rilis harus berupa angka bulat antara 1970 sampai %1$d.</string>
+
+    <!-- CRUDS 4: Jurnal & Review Bermain -->
+    <string name="journals_title_gamer">Jurnal &amp; Review Saya</string>
+    <string name="journals_title_admin">Pantau &amp; Moderasi Jurnal</string>
+    <string name="journals_search_placeholder">Cari judul catatan atau judul game…</string>
+    <string name="filter_all_statuses">Semua Status</string>
+    <string name="status_playing">PLAYING</string>
+    <string name="status_completed">COMPLETED</string>
+    <string name="status_on_hold">ON_HOLD</string>
+    <string name="status_dropped">DROPPED</string>
+    <string name="journals_empty_title">Belum Ada Jurnal Bermain</string>
+    <string name="journals_empty_subtitle">Belum ada entri jurnal yang sesuai dengan pencarian atau filter status.</string>
+    <string name="journal_detail_title">Detail Jurnal Bermain</string>
+    <string name="journal_add_title">Tulis Jurnal Baru</string>
+    <string name="journal_edit_title">Ubah Jurnal Bermain</string>
+    <string name="journal_author_format">Penulis: %1$s (@%2$s)</string>
+    <string name="journal_meta_format">Rating %1$d/5 • %2$s • %3$.1f jam</string>
+    <string name="journal_date_format">Tanggal Bermain: %1$s</string>
+    <string name="journal_game_platform_format">%1$s (%2$s)</string>
+    <string name="label_journal_game">Pilih Judul Game</string>
+    <string name="label_journal_title">Judul Catatan / Review (maks. 120 kar.)</string>
+    <string name="label_journal_rating">Rating Bermain (1 – 5)</string>
+    <string name="label_journal_status">Status Bermain</string>
+    <string name="label_journal_hours">Durasi Bermain (jam, mis. 12.5)</string>
+    <string name="label_journal_date">Tanggal Bermain (YYYY-MM-DD)</string>
+    <string name="label_journal_review">Isi Ulasan &amp; Catatan Bermain</string>
+    <string name="btn_export_recap">Ekspor .txt</string>
+    <string name="cd_export_recap">Ekspor rekap jurnal ke file lokal .txt</string>
+    <string name="dialog_delete_journal_title">Hapus Jurnal Bermain?</string>
+    <string name="dialog_delete_journal_message">Apakah Anda yakin ingin menghapus jurnal \"%1$s\" secara permanen?</string>
+    <string name="dialog_export_title">Ekspor Rekap Jurnal (.txt)</string>
+    <string name="dialog_export_subtitle">Salinan daftar jurnal Anda akan disimpan pada folder internal pribadi secara luring.</string>
+    <string name="label_export_filename">Nama Berkas (tanpa atau dengan .txt)</string>
+    <string name="btn_export_confirm">Ekspor</string>
+    <string name="err_journal_game_required">Judul game wajib dipilih terlebih dahulu.</string>
+    <string name="err_journal_title_empty">Judul catatan jurnal wajib diisi.</string>
+    <string name="err_journal_title_too_long">Judul catatan jurnal maksimal 120 karakter.</string>
+    <string name="err_journal_review_empty">Isi ulasan bermain wajib diisi.</string>
+    <string name="err_journal_rating_invalid">Rating harus bernilai bilangan bulat 1 sampai 5.</string>
+    <string name="err_journal_status_invalid">Status bermain harus PLAYING, COMPLETED, ON_HOLD, atau DROPPED.</string>
+    <string name="err_journal_hours_invalid">Durasi bermain harus berupa angka antara 0.0 sampai 99999.9 (maks. 1 desimal).</string>
+    <string name="err_journal_date_invalid">Tanggal bermain harus berformat valid YYYY-MM-DD.</string>
+    <string name="err_journal_date_range">Tanggal bermain harus antara tahun 1970 hingga hari ini.</string>
+    <string name="err_journal_gamer_only">Hanya peran Gamer yang dapat membuat atau mengubah jurnal bermain.</string>
+
+    <!-- CRUDS 5: Manajemen File Rekap Lokal (.txt) -->
+    <string name="local_files_title">Arsip File Rekap Lokal (.txt)</string>
+    <string name="local_files_offline_banner">Mode Luring: Mengubah atau menghapus berkas .txt di sini tidak memengaruhi data jurnal pada database server.</string>
+    <string name="local_files_search_placeholder">Cari nama berkas .txt…</string>
+    <string name="local_files_empty_title">Belum Ada Berkas Rekap Lokal</string>
+    <string name="local_files_empty_subtitle">Ekspor jurnal bermain Anda dari menu Jurnal untuk membuat berkas .txt luring.</string>
+    <string name="local_file_detail_title">Baca &amp; Ubah Berkas Lokal</string>
+    <string name="local_file_meta_format">Ukuran: %1$s • Diubah: %2$s</string>
+    <string name="label_local_file_name">Nama Berkas (.txt)</string>
+    <string name="label_local_file_content">Isi Berkas Rekap (UTF-8)</string>
+    <string name="btn_save_local_file">Simpan Perubahan Lokal</string>
+    <string name="dialog_delete_local_file_title">Hapus Berkas Lokal?</string>
+    <string name="dialog_delete_local_file_message">Berkas \"%1$s\" akan dihapus dari perangkat ini. Data jurnal asli pada server tidak berubah. Lanjutkan?</string>
+    <string name="msg_export_success">Berkas rekap \"%1$s\" berhasil disimpan secara lokal.</string>
+    <string name="msg_local_file_updated">Perubahan berkas lokal \"%1$s\" berhasil disimpan.</string>
+    <string name="msg_local_file_deleted">Berkas lokal \"%1$s\" berhasil dihapus.</string>
+    <string name="err_local_export_empty_journals">Ekspor ditolak: Anda belum memiliki entri jurnal untuk diekspor.</string>
+    <string name="err_local_filename_empty">Nama berkas tidak boleh kosong.</string>
+    <string name="err_local_filename_too_long">Nama berkas maksimal 80 karakter.</string>
+    <string name="err_local_filename_traversal">Nama berkas tidak boleh mengandung pola path traversal (..).</string>
+    <string name="err_local_filename_illegal">Nama berkas mengandung karakter ilegal (/ \\ : * ? \" &lt; &gt; |).</string>
+    <string name="err_local_file_duplicate">Nama berkas \"%1$s\" sudah ada. Gunakan nama lain.</string>
+    <string name="err_local_file_not_found">Berkas \"%1$s\" tidak ditemukan pada penyimpanan lokal.</string>
+    <string name="err_local_file_io">Terjadi kesalahan I/O saat memproses berkas lokal.</string>
+    <string name="err_local_user_invalid">Sesi akun Gamer tidak valid untuk mengakses folder lokal.</string>
 
     <!-- Pesan Validasi, Sukses & Error Jaringan -->
     <string name="err_login_empty">Email/username dan kata sandi wajib diisi.</string>
