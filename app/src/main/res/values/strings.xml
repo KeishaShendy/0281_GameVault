@@ -48,7 +48,7 @@
     <string name="dashboard_title">GameVault Dashboard</string>
     <string name="dashboard_greeting">Halo, %1$s</string>
     <string name="dashboard_default_user">Pengguna</string>
-    <string name="dashboard_role_info">Peran Aktif: %1$s (%2$s)</string>
+    <string name="dashboard_role_info">Peran Aktif: %1$s (\%2$s)</string>
     <string name="btn_profile_short">Profil</string>
     <string name="btn_logout_short">Logout</string>
     <string name="btn_manage_profile">Kelola Profil Saya</string>
@@ -137,7 +137,7 @@
     <string name="label_game_developer">Developer / Studio</string>
     <string name="label_game_synopsis">Sinopsis (opsional)</string>
     <string name="game_no_synopsis">Belum ada sinopsis untuk judul game ini.</string>
-    <string name="game_meta_format">%1$s • %2$s (%3$d)</string>
+    <string name="game_meta_format">%1$s • %2$s (\%3$d)</string>
     <string name="game_developer_format">Developer: %1$s</string>
     <string name="dialog_delete_game_title">Hapus Judul Game?</string>
     <string name="dialog_delete_game_message">Apakah Anda yakin ingin menghapus \"%1$s\" dari katalog? Penghapusan akan ditolak jika game masih dirujuk pada Jurnal Bermain.</string>
@@ -158,10 +158,10 @@
     <string name="journal_detail_title">Detail Jurnal Bermain</string>
     <string name="journal_add_title">Tulis Jurnal Baru</string>
     <string name="journal_edit_title">Ubah Jurnal Bermain</string>
-    <string name="journal_author_format">Penulis: %1$s (@%2$s)</string>
-    <string name="journal_meta_format">Rating %1$d/5 • %2$s • %3$.1f jam</string>
+    <string name="journal_author_format">Penulis: %1$s (@\%2$s)</string>
+    <string name="journal_meta_format">Rating %1$d/5 • %2$s • \%3$.1f jam</string>
     <string name="journal_date_format">Tanggal Bermain: %1$s</string>
-    <string name="journal_game_platform_format">%1$s (%2$s)</string>
+    <string name="journal_game_platform_format">%1$s (\%2$s)</string>
     <string name="label_journal_game">Pilih Judul Game</string>
     <string name="label_journal_title">Judul Catatan / Review (maks. 120 kar.)</string>
     <string name="label_journal_rating">Rating Bermain (1 – 5)</string>
@@ -195,7 +195,7 @@
     <string name="local_files_empty_title">Belum Ada Berkas Rekap Lokal</string>
     <string name="local_files_empty_subtitle">Ekspor jurnal bermain Anda dari menu Jurnal untuk membuat berkas .txt luring.</string>
     <string name="local_file_detail_title">Baca &amp; Ubah Berkas Lokal</string>
-    <string name="local_file_meta_format">Ukuran: %1$s • Diubah: %2$s</string>
+    <string name="local_file_meta_format">Ukuran: %1$s • Diubah: \%2$s</string>
     <string name="label_local_file_name">Nama Berkas (.txt)</string>
     <string name="label_local_file_content">Isi Berkas Rekap (UTF-8)</string>
     <string name="btn_save_local_file">Simpan Perubahan Lokal</string>
@@ -238,4 +238,28 @@
     <string name="err_update_profile_generic">Terjadi kesalahan saat memperbarui profil.</string>
     <string name="err_network_generic">Gagal terhubung ke server. Pastikan XAMPP dan API aktif.</string>
     <string name="err_unknown_generic">Terjadi kesalahan saat memproses permintaan.</string>
+
+    <!-- Pesan Validasi Ketat  -->
+    <string name="err_full_name_length">Nama lengkap harus terdiri dari 2 sampai 100 karakter.</string>
+    <string name="err_full_name_invalid">Nama lengkap hanya boleh berisi huruf, spasi, apostrof (\'), tanda hubung (-), atau titik gelar (.), tanpa angka.</string>
+    <string name="err_username_length">Username harus terdiri dari 3 sampai 50 karakter.</string>
+    <string name="err_username_invalid">Username hanya boleh berisi huruf, angka, titik (.), atau garis bawah (_), tanpa spasi, tanpa titik beruntun, dan wajib mengandung huruf.</string>
+    <string name="err_email_too_long">Alamat email maksimal 100 karakter.</string>
+    <string name="err_identifier_invalid">Email atau username tidak valid dan tidak boleh mengandung spasi.</string>
+    <string name="err_password_max72">Kata sandi maksimal 72 karakter.</string>
+    <string name="err_password_spaces">Kata sandi tidak boleh hanya berisi spasi atau diawali/diakhiri spasi.</string>
+    <string name="err_role_invalid">Peran pengguna harus bernilai ADMIN atau GAMER.</string>
+    <string name="err_genre_name_length">Nama genre harus terdiri dari 2 sampai 50 karakter.</string>
+    <string name="err_genre_name_invalid">Nama genre hanya boleh berisi huruf, spasi, tanda hubung (-), (&amp;), atau (/), tanpa angka dan tanda beruntun.</string>
+    <string name="err_genre_desc_too_long">Deskripsi genre maksimal 500 karakter, minimal 3 huruf, dan tanpa simbol &lt; &gt; { } \\ ` ^ ~.</string>
+    <string name="err_game_title_invalid">Judul game harus 2–120 karakter, diawali huruf/angka, mengandung huruf, dan hanya boleh memakai tanda baca umum (: - \' &amp; ! ? . , ( ) / +).</string>
+    <string name="err_game_platform_invalid">Platform harus 2–60 karakter, minimal 2 huruf, dan hanya boleh memakai huruf, angka, spasi, serta (, / + &amp; ( ) . -).</string>
+    <string name="err_game_developer_invalid">Nama developer harus 2–100 karakter, minimal 2 huruf, dan hanya boleh memakai huruf, angka, spasi, serta (&amp; \' . , ( ) / -).</string>
+    <string name="err_game_synopsis_too_long">Sinopsis maksimal 2000 karakter, minimal 3 huruf, dan tanpa simbol &lt; &gt; { } \\ ` ^ ~.</string>
+    <string name="err_journal_title_invalid">Judul catatan harus 3–120 karakter, diawali huruf/angka, minimal 2 huruf, dan hanya boleh memakai tanda baca umum (: - \' &amp; ! ? . , ( ) / +).</string>
+    <string name="err_journal_review_invalid">Isi ulasan bermain harus 10–5000 karakter, minimal 3 huruf, dan tanpa simbol &lt; &gt; { } \\ ` ^ ~.</string>
+    <string name="err_local_filename_format">Nama berkas harus diawali huruf/angka dan hanya boleh berisi huruf, angka, spasi, titik, garis bawah (_), atau tanda hubung (-).</string>
+    <string name="err_local_filename_reserved">Nama berkas termasuk nama terlarang sistem. Gunakan nama lain.</string>
+    <string name="err_local_content_empty">Isi berkas rekap tidak boleh kosong.</string>
+    <string name="err_local_content_too_large">Ukuran isi berkas melebihi batas maksimal 500 KB.</string>
 </resources>
