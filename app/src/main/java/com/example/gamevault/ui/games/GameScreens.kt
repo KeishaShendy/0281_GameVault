@@ -1,12 +1,17 @@
 package com.example.gamevault.ui.games
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -14,13 +19,17 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.example.gamevault.R
 import com.example.gamevault.data.remote.GameDto
 import com.example.gamevault.ui.components.AppSearchBar
@@ -28,6 +37,8 @@ import com.example.gamevault.ui.components.ConfirmDialog
 import com.example.gamevault.ui.components.EmptyStateView
 import com.example.gamevault.ui.components.ErrorStateView
 import com.example.gamevault.ui.components.LoadingStateView
+import com.example.gamevault.utils.InputValidator
+import com.example.gamevault.utils.ValidationResult
 import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,12 +108,11 @@ fun GameListScreen(
         ) {
             AppSearchBar(
                 query = state.searchQuery,
-                onQueryChange = { viewModel.loadGames(search = it) },
+                onQueryChange = { viewModel.loadGames(search = it.take(100)) },
                 placeholder = stringResource(R.string.games_search_placeholder)
             )
             Spacer(modifier = Modifier.height(dimensionResource(R.dimen.spacing_sm)))
 
-            // FilterChip Genre horizontal (REQ-27)
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.spacing_sm)),
                 modifier = Modifier.fillMaxWidth()
@@ -357,6 +367,7 @@ fun GameFormScreen(
     editGameId: Int?,
     onNavigateBack: () -> Unit
 ) {
+    val context = LocalContext.current
     val state by viewModel.uiState.collectAsState()
     val isEdit = editGameId != null
     val maxYear = remember { Calendar.getInstance().get(Calendar.YEAR) + 1 }
@@ -371,8 +382,11 @@ fun GameFormScreen(
     val targetGame = if (isEdit) state.selectedGame else null
 
     var title by remember(targetGame?.id) { mutableStateOf(targetGame?.title ?: "") }
-    var selectedGenreId by remember(targetGame?.id, state.genres) {
-        mutableStateOf(targetGame?.genreId ?: state.genres.firstOrNull()?.id)
+    var selectedGenreId by remember(targetGame?.id) { mutableStateOf(targetGame?.genreId) }
+    LaunchedEffect(state.genres, targetGame?.id) {
+        if (selectedGenreId == null && state.genres.isNotEmpty()) {
+            selectedGenreId = targetGame?.genreId ?: state.genres.firstOrNull()?.id
+        }
     }
     var genreMenuExpanded by remember { mutableStateOf(false) }
     var platform by remember(targetGame?.id) { mutableStateOf(targetGame?.platform ?: "") }
@@ -381,8 +395,12 @@ fun GameFormScreen(
     }
     var developer by remember(targetGame?.id) { mutableStateOf(targetGame?.developer ?: "") }
     var synopsis by remember(targetGame?.id) { mutableStateOf(targetGame?.synopsis ?: "") }
+    var localError by remember(targetGame?.id) { mutableStateOf<String?>(null) }
 
-    val selectedGenreName = state.genres.find { it.id == selectedGenreId }?.name ?: ""
+    val selectedGenreName = state.genres.find { it.id == selectedGenreId }?.name
+        ?: targetGame?.genreName
+        ?: ""
+    val displayError = localError ?: state.errorMessage
 
     Scaffold(
         topBar = {
@@ -415,18 +433,23 @@ fun GameFormScreen(
         ) {
             OutlinedTextField(
                 value = title,
-                onValueChange = { title = it; viewModel.clearMessages() },
+                onValueChange = {
+                    title = InputValidator.filterGameTitleInput(it)
+                    localError = null
+                    viewModel.clearMessages()
+                },
+                enabled = !state.isSubmitting,
                 label = { Text(stringResource(R.string.label_game_title)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // Dropdown Pemilihan Genre
             Box(modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(
                     value = selectedGenreName,
                     onValueChange = {},
                     readOnly = true,
+                    enabled = !state.isSubmitting,
                     label = { Text(stringResource(R.string.label_game_genre)) },
                     trailingIcon = {
                         Icon(
@@ -436,11 +459,13 @@ fun GameFormScreen(
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .clickable { genreMenuExpanded = true }
-                )
+                if (!state.isSubmitting) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clickable { genreMenuExpanded = true }
+                    )
+                }
                 DropdownMenu(
                     expanded = genreMenuExpanded,
                     onDismissRequest = { genreMenuExpanded = false }
@@ -451,6 +476,7 @@ fun GameFormScreen(
                             onClick = {
                                 selectedGenreId = genre.id
                                 genreMenuExpanded = false
+                                localError = null
                                 viewModel.clearMessages()
                             }
                         )
@@ -460,24 +486,36 @@ fun GameFormScreen(
 
             OutlinedTextField(
                 value = platform,
-                onValueChange = { platform = it; viewModel.clearMessages() },
+                onValueChange = {
+                    platform = InputValidator.filterPlatformInput(it)
+                    localError = null
+                    viewModel.clearMessages()
+                },
+                enabled = !state.isSubmitting,
                 label = { Text(stringResource(R.string.label_game_platform)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
 
-            OutlinedTextField(
-                value = releaseYear,
-                onValueChange = { releaseYear = it; viewModel.clearMessages() },
-                label = { Text(stringResource(R.string.label_game_release_year, maxYear)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+            ReleaseYearPickerField(
+                selectedYearText = releaseYear,
+                onYearSelected = {
+                    releaseYear = it
+                    localError = null
+                    viewModel.clearMessages()
+                },
+                maxYear = maxYear,
+                enabled = !state.isSubmitting
             )
 
             OutlinedTextField(
                 value = developer,
-                onValueChange = { developer = it; viewModel.clearMessages() },
+                onValueChange = {
+                    developer = InputValidator.filterDeveloperInput(it)
+                    localError = null
+                    viewModel.clearMessages()
+                },
+                enabled = !state.isSubmitting,
                 label = { Text(stringResource(R.string.label_game_developer)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -485,15 +523,20 @@ fun GameFormScreen(
 
             OutlinedTextField(
                 value = synopsis,
-                onValueChange = { synopsis = it; viewModel.clearMessages() },
+                onValueChange = {
+                    synopsis = InputValidator.filterSafeProseInput(it, 2000)
+                    localError = null
+                    viewModel.clearMessages()
+                },
+                enabled = !state.isSubmitting,
                 label = { Text(stringResource(R.string.label_game_synopsis)) },
                 minLines = 3,
                 modifier = Modifier.fillMaxWidth()
             )
 
-            if (state.errorMessage != null) {
+            if (displayError != null) {
                 Text(
-                    text = state.errorMessage!!,
+                    text = displayError,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -501,16 +544,32 @@ fun GameFormScreen(
 
             Button(
                 onClick = {
-                    viewModel.saveGame(
-                        editGameId = editGameId,
+                    val result = InputValidator.validateGame(
+                        context = context,
                         genreId = selectedGenreId,
-                        title = title,
-                        platform = platform,
-                        releaseYearText = releaseYear,
-                        developer = developer,
-                        synopsis = synopsis,
-                        onSuccess = onNavigateBack
+                        titleRaw = title,
+                        platformRaw = platform,
+                        releaseYearRaw = releaseYear,
+                        developerRaw = developer,
+                        synopsisRaw = synopsis
                     )
+                    when (result) {
+                        is ValidationResult.Invalid -> localError = result.message
+                        is ValidationResult.Valid -> {
+                            localError = null
+                            val valid = result.data
+                            viewModel.saveGame(
+                                editGameId = editGameId,
+                                genreId = valid.genreId,
+                                title = valid.title,
+                                platform = valid.platform,
+                                releaseYearText = valid.releaseYear.toString(),
+                                developer = valid.developer,
+                                synopsis = valid.synopsis,
+                                onSuccess = onNavigateBack
+                            )
+                        }
+                    }
                 },
                 enabled = !state.isSubmitting,
                 modifier = Modifier
@@ -528,5 +587,133 @@ fun GameFormScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun ReleaseYearPickerField(
+    selectedYearText: String,
+    onYearSelected: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    minYear: Int = 1970,
+    maxYear: Int = Calendar.getInstance().get(Calendar.YEAR) + 1,
+    enabled: Boolean = true
+) {
+    var showYearPicker by remember { mutableStateOf(false) }
+    val years = remember(minYear, maxYear) { (maxYear downTo minYear).toList() }
+
+    Box(modifier = modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = selectedYearText,
+            onValueChange = {},
+            readOnly = true,
+            enabled = enabled,
+            label = { Text(stringResource(R.string.label_game_release_year, maxYear)) },
+            trailingIcon = {
+                Icon(
+                    imageVector = Icons.Rounded.DateRange,
+                    contentDescription = stringResource(R.string.label_game_release_year, maxYear),
+                    tint = colorResource(R.color.gv_primary)
+                )
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(dimensionResource(R.dimen.gv_radius_md)),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = colorResource(R.color.gv_primary),
+                unfocusedBorderColor = colorResource(R.color.gv_outline),
+                focusedContainerColor = colorResource(R.color.gv_surface),
+                unfocusedContainerColor = colorResource(R.color.gv_surface),
+                focusedTextColor = colorResource(R.color.gv_text_primary),
+                unfocusedTextColor = colorResource(R.color.gv_text_primary)
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+        if (enabled) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clickable(onClick = { showYearPicker = true })
+            )
+        }
+    }
+
+    if (showYearPicker) {
+        val currentSelected = selectedYearText.trim().toIntOrNull()
+        val initialIndex = remember(currentSelected, years) {
+            years.indexOf(currentSelected).coerceAtLeast(0)
+        }
+        val gridState = rememberLazyGridState(initialFirstVisibleItemIndex = initialIndex)
+
+        AlertDialog(
+            onDismissRequest = { showYearPicker = false },
+            containerColor = colorResource(R.color.gv_surface),
+            shape = RoundedCornerShape(dimensionResource(R.dimen.gv_radius_xl)),
+            title = {
+                Text(
+                    text = stringResource(R.string.label_game_release_year, maxYear),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colorResource(R.color.gv_text_primary)
+                )
+            },
+            text = {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(3),
+                    state = gridState,
+                    horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.spacing_sm)),
+                    verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.spacing_sm)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp)
+                ) {
+                    items(years, key = { it }) { year ->
+                        val isSelected = year == currentSelected
+                        Surface(
+                            onClick = {
+                                onYearSelected(year.toString())
+                                showYearPicker = false
+                            },
+                            shape = RoundedCornerShape(dimensionResource(R.dimen.gv_radius_sm)),
+                            color = if (isSelected) {
+                                colorResource(R.color.gv_primary)
+                            } else {
+                                colorResource(R.color.gv_surface)
+                            },
+                            border = BorderStroke(
+                                width = dimensionResource(R.dimen.gv_border_thin),
+                                color = if (isSelected) {
+                                    colorResource(R.color.gv_primary)
+                                } else {
+                                    colorResource(R.color.gv_outline)
+                                }
+                            ),
+                            modifier = Modifier.heightIn(min = dimensionResource(R.dimen.min_touch_target))
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = year.toString(),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) {
+                                        colorResource(R.color.gv_white)
+                                    } else {
+                                        colorResource(R.color.gv_text_primary)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showYearPicker = false }) {
+                    Text(
+                        text = stringResource(R.string.btn_cancel),
+                        color = colorResource(R.color.gv_text_secondary)
+                    )
+                }
+            }
+        )
     }
 }
