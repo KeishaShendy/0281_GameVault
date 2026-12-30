@@ -1,7 +1,6 @@
 package com.example.gamevault.ui.auth
 
 import android.app.Application
-import android.util.Patterns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.gamevault.R
@@ -9,6 +8,8 @@ import com.example.gamevault.data.local.SessionManager
 import com.example.gamevault.data.remote.UserDto
 import com.example.gamevault.data.repository.AuthRepository
 import com.example.gamevault.data.repository.AuthResult
+import com.example.gamevault.utils.InputValidator
+import com.example.gamevault.utils.ValidationResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,6 +33,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
     fun checkSession() {
+        if (_uiState.value.isLoading) return
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
@@ -64,24 +66,18 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun login(identifier: String, password: String, onSuccess: () -> Unit) {
-        when {
-            identifier.isBlank() || password.isBlank() -> {
-                _uiState.update {
-                    it.copy(errorMessage = appContext.getString(R.string.err_login_empty))
-                }
+        if (_uiState.value.isLoading) return
+        val validated = when (val res = InputValidator.validateLogin(appContext, identifier, password)) {
+            is ValidationResult.Invalid -> {
+                _uiState.update { it.copy(errorMessage = res.message) }
                 return
             }
-            password.length < 8 -> {
-                _uiState.update {
-                    it.copy(errorMessage = appContext.getString(R.string.err_password_min8))
-                }
-                return
-            }
+            is ValidationResult.Valid -> res.data
         }
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null, successMessage = null) }
-            when (val result = repository.login(identifier, password)) {
+            when (val result = repository.login(validated.identifier, validated.password)) {
                 is AuthResult.Success -> {
                     _uiState.update {
                         it.copy(isLoading = false, currentUser = result.data, errorMessage = null)
@@ -102,30 +98,27 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         password: String,
         onSuccess: () -> Unit
     ) {
-        when {
-            fullName.isBlank() || username.isBlank() || email.isBlank() || password.isBlank() -> {
-                _uiState.update {
-                    it.copy(errorMessage = appContext.getString(R.string.err_register_empty))
-                }
+        if (_uiState.value.isLoading) return
+        val validated = when (
+            val res = InputValidator.validateRegister(appContext, fullName, username, email, password)
+        ) {
+            is ValidationResult.Invalid -> {
+                _uiState.update { it.copy(errorMessage = res.message) }
                 return
             }
-            !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> {
-                _uiState.update {
-                    it.copy(errorMessage = appContext.getString(R.string.err_email_invalid))
-                }
-                return
-            }
-            password.length < 8 -> {
-                _uiState.update {
-                    it.copy(errorMessage = appContext.getString(R.string.err_password_min8))
-                }
-                return
-            }
+            is ValidationResult.Valid -> res.data
         }
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null, successMessage = null) }
-            when (val result = repository.register(fullName, username, email, password)) {
+            when (
+                val result = repository.register(
+                    validated.fullName,
+                    validated.username,
+                    validated.email,
+                    validated.password
+                )
+            ) {
                 is AuthResult.Success -> {
                     _uiState.update {
                         it.copy(
@@ -158,6 +151,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun logout(onLoggedOut: () -> Unit) {
+        if (_uiState.value.isLoading) return
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             val result = repository.logout()

@@ -3,11 +3,12 @@ package com.example.gamevault.ui.profile
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.gamevault.R
 import com.example.gamevault.data.local.SessionManager
 import com.example.gamevault.data.remote.UserDto
 import com.example.gamevault.data.repository.AuthRepository
 import com.example.gamevault.data.repository.AuthResult
+import com.example.gamevault.utils.InputValidator
+import com.example.gamevault.utils.ValidationResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,24 +35,26 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         onUpdated: (UserDto) -> Unit,
         onRequireRelogin: (String) -> Unit
     ) {
-        when {
-            fullName.isBlank() || username.isBlank() -> {
-                _uiState.update {
-                    it.copy(errorMessage = appContext.getString(R.string.err_profile_empty))
-                }
+        if (_uiState.value.isLoading) return
+        val validated = when (
+            val res = InputValidator.validateProfile(appContext, fullName, username, newPassword)
+        ) {
+            is ValidationResult.Invalid -> {
+                _uiState.update { it.copy(errorMessage = res.message) }
                 return
             }
-            newPassword.isNotBlank() && newPassword.length < 8 -> {
-                _uiState.update {
-                    it.copy(errorMessage = appContext.getString(R.string.err_new_password_min8))
-                }
-                return
-            }
+            is ValidationResult.Valid -> res.data
         }
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null, successMessage = null) }
-            when (val result = repository.updateProfile(fullName, username, newPassword)) {
+            when (
+                val result = repository.updateProfile(
+                    validated.fullName,
+                    validated.username,
+                    validated.newPassword
+                )
+            ) {
                 is AuthResult.Success -> {
                     _uiState.update {
                         it.copy(isLoading = false, successMessage = result.message, errorMessage = null)

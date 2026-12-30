@@ -3,10 +3,11 @@ package com.example.gamevault.ui.genres
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.gamevault.R
 import com.example.gamevault.data.remote.GenreDto
 import com.example.gamevault.data.repository.ApiResult
 import com.example.gamevault.data.repository.GenreRepository
+import com.example.gamevault.utils.InputValidator
+import com.example.gamevault.utils.ValidationResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,9 +32,10 @@ class GenreViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<GenreUiState> = _uiState.asStateFlow()
 
     fun loadGenres(search: String = _uiState.value.searchQuery) {
+        val cleanSearch = search.take(100)
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, searchQuery = search, errorMessage = null) }
-            when (val result = repository.getGenres(search)) {
+            _uiState.update { it.copy(isLoading = true, searchQuery = cleanSearch, errorMessage = null) }
+            when (val result = repository.getGenres(cleanSearch)) {
                 is ApiResult.Success -> _uiState.update {
                     it.copy(isLoading = false, genres = result.data, errorMessage = null)
                 }
@@ -59,13 +61,18 @@ class GenreViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun createGenre(name: String, description: String, onSuccess: () -> Unit) {
-        if (name.isBlank()) {
-            _uiState.update { it.copy(errorMessage = appContext.getString(R.string.err_genre_name_empty)) }
-            return
+        if (_uiState.value.isSubmitting) return
+        val validated = when (val res = InputValidator.validateGenre(appContext, name, description)) {
+            is ValidationResult.Invalid -> {
+                _uiState.update { it.copy(errorMessage = res.message) }
+                return
+            }
+            is ValidationResult.Valid -> res.data
         }
+
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
-            when (val result = repository.createGenre(name, description)) {
+            when (val result = repository.createGenre(validated.name, validated.description)) {
                 is ApiResult.Success -> {
                     _uiState.update {
                         it.copy(isSubmitting = false, actionMessage = result.message, errorMessage = null)
@@ -81,13 +88,18 @@ class GenreViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateGenre(genreId: Int, name: String, description: String, onSuccess: () -> Unit) {
-        if (name.isBlank()) {
-            _uiState.update { it.copy(errorMessage = appContext.getString(R.string.err_genre_name_empty)) }
-            return
+        if (_uiState.value.isSubmitting) return
+        val validated = when (val res = InputValidator.validateGenre(appContext, name, description)) {
+            is ValidationResult.Invalid -> {
+                _uiState.update { it.copy(errorMessage = res.message) }
+                return
+            }
+            is ValidationResult.Valid -> res.data
         }
+
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
-            when (val result = repository.updateGenre(genreId, name, description)) {
+            when (val result = repository.updateGenre(genreId, validated.name, validated.description)) {
                 is ApiResult.Success -> {
                     _uiState.update {
                         it.copy(
@@ -108,6 +120,7 @@ class GenreViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteGenre(genreId: Int, onSuccess: () -> Unit = {}) {
+        if (_uiState.value.isSubmitting) return
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
             when (val result = repository.deleteGenre(genreId)) {

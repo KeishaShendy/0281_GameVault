@@ -1,13 +1,13 @@
 package com.example.gamevault.ui.users
 
 import android.app.Application
-import android.util.Patterns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.gamevault.R
 import com.example.gamevault.data.remote.UserDto
 import com.example.gamevault.data.repository.ApiResult
 import com.example.gamevault.data.repository.UserRepository
+import com.example.gamevault.utils.InputValidator
+import com.example.gamevault.utils.ValidationResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,9 +32,10 @@ class UserViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<UserListUiState> = _uiState.asStateFlow()
 
     fun loadUsers(search: String = _uiState.value.searchQuery) {
+        val cleanSearch = search.take(100)
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, searchQuery = search, errorMessage = null) }
-            when (val result = repository.getUsers(search)) {
+            _uiState.update { it.copy(isLoading = true, searchQuery = cleanSearch, errorMessage = null) }
+            when (val result = repository.getUsers(cleanSearch)) {
                 is ApiResult.Success -> _uiState.update {
                     it.copy(isLoading = false, users = result.data, errorMessage = null)
                 }
@@ -67,24 +68,30 @@ class UserViewModel(application: Application) : AndroidViewModel(application) {
         role: String,
         onSuccess: () -> Unit
     ) {
-        when {
-            fullName.isBlank() || username.isBlank() || email.isBlank() -> {
-                _uiState.update { it.copy(errorMessage = appContext.getString(R.string.err_user_form_empty)) }
+        if (_uiState.value.isSubmitting) return
+        val validated = when (
+            val res = InputValidator.validateAdminUser(
+                appContext, fullName, username, email, role, password, isCreate = true
+            )
+        ) {
+            is ValidationResult.Invalid -> {
+                _uiState.update { it.copy(errorMessage = res.message) }
                 return
             }
-            !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> {
-                _uiState.update { it.copy(errorMessage = appContext.getString(R.string.err_email_invalid)) }
-                return
-            }
-            password.length < 8 -> {
-                _uiState.update { it.copy(errorMessage = appContext.getString(R.string.err_user_password_required)) }
-                return
-            }
+            is ValidationResult.Valid -> res.data
         }
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
-            when (val result = repository.createUser(fullName, username, email, password, role)) {
+            when (
+                val result = repository.createUser(
+                    validated.fullName,
+                    validated.username,
+                    validated.email,
+                    validated.password.orEmpty(),
+                    validated.role
+                )
+            ) {
                 is ApiResult.Success -> {
                     _uiState.update {
                         it.copy(isSubmitting = false, actionMessage = result.message, errorMessage = null)
@@ -108,24 +115,31 @@ class UserViewModel(application: Application) : AndroidViewModel(application) {
         password: String,
         onSuccess: () -> Unit
     ) {
-        when {
-            fullName.isBlank() || username.isBlank() || email.isBlank() -> {
-                _uiState.update { it.copy(errorMessage = appContext.getString(R.string.err_user_form_empty)) }
+        if (_uiState.value.isSubmitting) return
+        val validated = when (
+            val res = InputValidator.validateAdminUser(
+                appContext, fullName, username, email, role, password, isCreate = false
+            )
+        ) {
+            is ValidationResult.Invalid -> {
+                _uiState.update { it.copy(errorMessage = res.message) }
                 return
             }
-            !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> {
-                _uiState.update { it.copy(errorMessage = appContext.getString(R.string.err_email_invalid)) }
-                return
-            }
-            password.isNotBlank() && password.length < 8 -> {
-                _uiState.update { it.copy(errorMessage = appContext.getString(R.string.err_new_password_min8)) }
-                return
-            }
+            is ValidationResult.Valid -> res.data
         }
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
-            when (val result = repository.updateUser(userId, fullName, username, email, role, password)) {
+            when (
+                val result = repository.updateUser(
+                    userId,
+                    validated.fullName,
+                    validated.username,
+                    validated.email,
+                    validated.role,
+                    validated.password.orEmpty()
+                )
+            ) {
                 is ApiResult.Success -> {
                     _uiState.update {
                         it.copy(
@@ -146,6 +160,7 @@ class UserViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteUser(userId: Int, onSuccess: () -> Unit = {}) {
+        if (_uiState.value.isSubmitting) return
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
             when (val result = repository.deleteUser(userId)) {
