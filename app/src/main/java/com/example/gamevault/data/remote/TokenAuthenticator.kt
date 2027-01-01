@@ -15,7 +15,12 @@ class TokenAuthenticator(
 
     override fun authenticate(route: Route?, response: Response): Request? {
         val path = response.request.url.encodedPath
-        if (path.endsWith("auth/login") || path.endsWith("auth/register") || path.endsWith("auth/refresh")) {
+        if (
+            path.endsWith("/auth/login") ||
+            path.endsWith("/auth/register") ||
+            path.endsWith("/auth/refresh") ||
+            path.endsWith("/auth/logout")
+        ) {
             return null
         }
 
@@ -35,8 +40,11 @@ class TokenAuthenticator(
 
             val refreshToken = runBlocking { sessionManager.getRefreshToken() }
             if (refreshToken.isNullOrBlank()) {
-                runBlocking { sessionManager.clearSession() }
-                SessionManager.notifySessionExpired()
+                val hadSession = !currentAccessToken.isNullOrBlank()
+                if (hadSession) {
+                    runBlocking { sessionManager.clearSession() }
+                    SessionManager.notifySessionExpired()
+                }
                 return null
             }
 
@@ -45,21 +53,24 @@ class TokenAuthenticator(
                     .refreshSync(RefreshRequest(refreshToken))
                     .execute()
 
-                val authData = refreshResponse.body()?.data
-                if (refreshResponse.isSuccessful && authData != null) {
+                val body = refreshResponse.body()
+                val authData = body?.data
+                if (refreshResponse.isSuccessful && body?.success == true && authData != null) {
                     runBlocking {
                         sessionManager.saveTokens(authData.accessToken, authData.refreshToken)
                     }
                     response.request.newBuilder()
                         .header("Authorization", "Bearer ${authData.accessToken}")
                         .build()
-                } else {
+                } else if (refreshResponse.code() == 400 || refreshResponse.code() == 401 || refreshResponse.isSuccessful) {
                     runBlocking { sessionManager.clearSession() }
                     SessionManager.notifySessionExpired()
                     null
+                } else {
+                    null
                 }
             } catch (e: IOException) {
-                null
+                throw e
             }
         }
     }

@@ -6,12 +6,15 @@ import com.example.gamevault.data.local.SessionManager
 import com.example.gamevault.data.remote.ApiClient
 import com.example.gamevault.data.remote.LoginRequest
 import com.example.gamevault.data.remote.LogoutRequest
+import com.example.gamevault.data.remote.RefreshRequest
 import com.example.gamevault.data.remote.RegisterRequest
 import com.example.gamevault.data.remote.UpdateProfileData
 import com.example.gamevault.data.remote.UpdateProfileRequest
 import com.example.gamevault.data.remote.UserDto
 import com.google.gson.Gson
 import com.google.gson.JsonObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import retrofit2.Response
 import java.io.IOException
 
@@ -191,7 +194,19 @@ class AuthRepository(
         try {
             if (!refreshToken.isNullOrBlank()) {
                 val res = authApi.logout(LogoutRequest(refreshToken))
-                serverConfirmed = res.isSuccessful
+                if (res.isSuccessful) {
+                    serverConfirmed = true
+                } else if (res.code() == 401) {
+                    val refreshRes = withContext(Dispatchers.IO) {
+                        authApi.refreshSync(RefreshRequest(refreshToken)).execute()
+                    }
+                    val rotated = refreshRes.body()?.data
+                    if (refreshRes.isSuccessful && refreshRes.body()?.success == true && rotated != null) {
+                        sessionManager.saveTokens(rotated.accessToken, rotated.refreshToken)
+                        val retryLogout = authApi.logout(LogoutRequest(rotated.refreshToken))
+                        serverConfirmed = retryLogout.isSuccessful
+                    }
+                }
             }
         } catch (_: Exception) {
         } finally {
