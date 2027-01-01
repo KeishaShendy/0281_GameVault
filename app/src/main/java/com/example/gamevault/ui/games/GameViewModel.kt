@@ -3,18 +3,19 @@ package com.example.gamevault.ui.games
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.gamevault.R
 import com.example.gamevault.data.remote.GameDto
 import com.example.gamevault.data.remote.GenreDto
 import com.example.gamevault.data.repository.ApiResult
 import com.example.gamevault.data.repository.GameRepository
 import com.example.gamevault.data.repository.GenreRepository
+import com.example.gamevault.utils.InputValidator
+import com.example.gamevault.utils.ValidationResult
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.Calendar
 
 data class GameUiState(
     val isLoading: Boolean = false,
@@ -36,6 +37,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(GameUiState())
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
 
+    private var loadGamesJob: Job? = null
+
     fun loadInitialData() {
         loadGenresList()
         loadGames()
@@ -43,9 +46,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadGenresList() {
         viewModelScope.launch {
-            val result = genreRepository.getGenres()
-            if (result is ApiResult.Success) {
-                _uiState.update { it.copy(genres = result.data) }
+            when (val result = genreRepository.getGenres()) {
+                is ApiResult.Success -> _uiState.update { it.copy(genres = result.data) }
+                is ApiResult.Error -> _uiState.update { it.copy(errorMessage = result.message) }
             }
         }
     }
@@ -54,16 +57,18 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         search: String = _uiState.value.searchQuery,
         genreId: Int? = _uiState.value.selectedGenreFilterId
     ) {
-        viewModelScope.launch {
+        val cleanSearch = search.take(100)
+        loadGamesJob?.cancel()
+        loadGamesJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     isLoading = true,
-                    searchQuery = search,
+                    searchQuery = cleanSearch,
                     selectedGenreFilterId = genreId,
                     errorMessage = null
                 )
             }
-            when (val result = gameRepository.getGames(search, genreId)) {
+            when (val result = gameRepository.getGames(cleanSearch, genreId)) {
                 is ApiResult.Success -> _uiState.update {
                     it.copy(isLoading = false, games = result.data, errorMessage = null)
                 }
@@ -76,13 +81,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadGameDetail(gameId: Int) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { it.copy(isLoading = true, selectedGame = null, errorMessage = null) }
             when (val result = gameRepository.getGameById(gameId)) {
                 is ApiResult.Success -> _uiState.update {
                     it.copy(isLoading = false, selectedGame = result.data, errorMessage = null)
                 }
                 is ApiResult.Error -> _uiState.update {
-                    it.copy(isLoading = false, errorMessage = result.message)
+                    it.copy(isLoading = false, selectedGame = null, errorMessage = result.message)
                 }
             }
         }
@@ -98,21 +103,24 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         synopsis: String,
         onSuccess: () -> Unit
     ) {
-        val maxYear = Calendar.getInstance().get(Calendar.YEAR) + 1
-        val parsedYear = releaseYearText.trim().toIntOrNull()
+        if (_uiState.value.isSubmitting) return
 
-        if (genreId == null || title.isBlank() || platform.isBlank() || developer.isBlank() || releaseYearText.isBlank()) {
-            _uiState.update {
-                it.copy(errorMessage = appContext.getString(R.string.err_game_fields_empty))
+        val validated = when (
+            val res = InputValidator.validateGame(
+                context = appContext,
+                genreId = genreId,
+                titleRaw = title,
+                platformRaw = platform,
+                releaseYearRaw = releaseYearText,
+                developerRaw = developer,
+                synopsisRaw = synopsis
+            )
+        ) {
+            is ValidationResult.Invalid -> {
+                _uiState.update { it.copy(errorMessage = res.message) }
+                return
             }
-            return
-        }
-
-        if (parsedYear == null || parsedYear < 1970 || parsedYear > maxYear) {
-            _uiState.update {
-                it.copy(errorMessage = appContext.getString(R.string.err_game_year_range, maxYear))
-            }
-            return
+            is ValidationResult.Valid -> res.data
         }
 
         viewModelScope.launch {
@@ -120,21 +128,21 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             val result = if (editGameId != null) {
                 gameRepository.updateGame(
                     id = editGameId,
-                    genreId = genreId,
-                    title = title,
-                    platform = platform,
-                    releaseYear = parsedYear,
-                    developer = developer,
-                    synopsis = synopsis
+                    genreId = validated.genreId,
+                    title = validated.title,
+                    platform = validated.platform,
+                    releaseYear = validated.releaseYear,
+                    developer = validated.developer,
+                    synopsis = validated.synopsis
                 )
             } else {
                 gameRepository.createGame(
-                    genreId = genreId,
-                    title = title,
-                    platform = platform,
-                    releaseYear = parsedYear,
-                    developer = developer,
-                    synopsis = synopsis
+                    genreId = validated.genreId,
+                    title = validated.title,
+                    platform = validated.platform,
+                    releaseYear = validated.releaseYear,
+                    developer = validated.developer,
+                    synopsis = validated.synopsis
                 )
             }
 
@@ -159,6 +167,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteGame(gameId: Int, onSuccess: () -> Unit = {}) {
+        if (_uiState.value.isSubmitting) return
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
             when (val result = gameRepository.deleteGame(gameId)) {
@@ -178,5 +187,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearMessages() {
         _uiState.update { it.copy(errorMessage = null, actionMessage = null) }
+    }
+
+    fun resetState() {
+        loadGamesJob?.cancel()
+        _uiState.value = GameUiState()
     }
 }

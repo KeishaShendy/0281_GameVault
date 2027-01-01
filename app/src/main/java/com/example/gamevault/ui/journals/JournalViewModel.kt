@@ -3,6 +3,7 @@ package com.example.gamevault.ui.journals
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.gamevault.R
 import com.example.gamevault.data.local.LocalFileResult
 import com.example.gamevault.data.local.LocalJournalFileRepository
 import com.example.gamevault.data.remote.GameDto
@@ -13,6 +14,7 @@ import com.example.gamevault.data.repository.GameRepository
 import com.example.gamevault.data.repository.JournalRepository
 import com.example.gamevault.utils.JournalValidationResult
 import com.example.gamevault.utils.JournalValidator
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,11 +42,19 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
     private val _uiState = MutableStateFlow(JournalUiState())
     val uiState: StateFlow<JournalUiState> = _uiState.asStateFlow()
 
+    private var loadJournalsJob: Job? = null
+
     fun loadGamesForForm() {
         viewModelScope.launch {
-            val result = gameRepository.getGames()
-            if (result is ApiResult.Success) {
-                _uiState.update { it.copy(games = result.data) }
+            when (val result = gameRepository.getGames()) {
+                is ApiResult.Success -> _uiState.update { it.copy(games = result.data) }
+                is ApiResult.Error -> _uiState.update {
+                    it.copy(
+                        errorMessage = result.message.ifBlank {
+                            appContext.getString(R.string.err_load_games_failed)
+                        }
+                    )
+                }
             }
         }
     }
@@ -53,16 +63,18 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
         search: String = _uiState.value.searchQuery,
         status: String? = _uiState.value.selectedStatusFilter
     ) {
-        viewModelScope.launch {
+        val cleanSearch = search.take(100)
+        loadJournalsJob?.cancel()
+        loadJournalsJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     isLoading = true,
-                    searchQuery = search,
+                    searchQuery = cleanSearch,
                     selectedStatusFilter = status,
                     errorMessage = null
                 )
             }
-            when (val result = journalRepository.getJournals(search, status)) {
+            when (val result = journalRepository.getJournals(cleanSearch, status)) {
                 is ApiResult.Success -> _uiState.update {
                     it.copy(isLoading = false, journals = result.data, errorMessage = null)
                 }
@@ -75,13 +87,13 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
 
     fun loadJournalDetail(journalId: Int) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { it.copy(isLoading = true, selectedJournal = null, errorMessage = null) }
             when (val result = journalRepository.getJournalById(journalId)) {
                 is ApiResult.Success -> _uiState.update {
                     it.copy(isLoading = false, selectedJournal = result.data, errorMessage = null)
                 }
                 is ApiResult.Error -> _uiState.update {
-                    it.copy(isLoading = false, errorMessage = result.message)
+                    it.copy(isLoading = false, selectedJournal = null, errorMessage = result.message)
                 }
             }
         }
@@ -98,6 +110,8 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
         playedDate: String,
         onSuccess: () -> Unit
     ) {
+        if (_uiState.value.isSubmitting) return
+
         val validated = when (
             val v = JournalValidator.validate(
                 context = appContext,
@@ -156,6 +170,7 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun deleteJournal(journalId: Int, onSuccess: () -> Unit = {}) {
+        if (_uiState.value.isSubmitting) return
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
             when (val result = journalRepository.deleteJournal(journalId)) {
@@ -173,19 +188,26 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    // Ekspor seluruh jurnal milik Gamer aktif ke file lokal .txt (CRUDS 5 Create)
     fun exportCurrentJournalsToLocalFile(
         userId: Int,
         gamerDisplayName: String,
         rawFileName: String,
         onSuccess: () -> Unit
     ) {
+        if (_uiState.value.isSubmitting) return
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
-            // Ambil seluruh jurnal milik Gamer tanpa filter agar rekap lengkap
             val sourceJournals = when (val allResult = journalRepository.getJournals(null, null)) {
                 is ApiResult.Success -> allResult.data
-                is ApiResult.Error -> _uiState.value.journals
+                is ApiResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            errorMessage = appContext.getString(R.string.err_export_fetch_failed)
+                        )
+                    }
+                    return@launch
+                }
             }
 
             when (
@@ -215,5 +237,10 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
 
     fun clearMessages() {
         _uiState.update { it.copy(errorMessage = null, actionMessage = null) }
+    }
+
+    fun resetState() {
+        loadJournalsJob?.cancel()
+        _uiState.value = JournalUiState()
     }
 }

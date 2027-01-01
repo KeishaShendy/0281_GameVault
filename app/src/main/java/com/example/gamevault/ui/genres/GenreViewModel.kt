@@ -8,6 +8,7 @@ import com.example.gamevault.data.repository.ApiResult
 import com.example.gamevault.data.repository.GenreRepository
 import com.example.gamevault.utils.InputValidator
 import com.example.gamevault.utils.ValidationResult
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,9 +32,12 @@ class GenreViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(GenreUiState())
     val uiState: StateFlow<GenreUiState> = _uiState.asStateFlow()
 
+    private var loadGenresJob: Job? = null
+
     fun loadGenres(search: String = _uiState.value.searchQuery) {
         val cleanSearch = search.take(100)
-        viewModelScope.launch {
+        loadGenresJob?.cancel()
+        loadGenresJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, searchQuery = cleanSearch, errorMessage = null) }
             when (val result = repository.getGenres(cleanSearch)) {
                 is ApiResult.Success -> _uiState.update {
@@ -48,13 +52,13 @@ class GenreViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadGenreDetail(genreId: Int) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { it.copy(isLoading = true, selectedGenre = null, errorMessage = null) }
             when (val result = repository.getGenreById(genreId)) {
                 is ApiResult.Success -> _uiState.update {
                     it.copy(isLoading = false, selectedGenre = result.data, errorMessage = null)
                 }
                 is ApiResult.Error -> _uiState.update {
-                    it.copy(isLoading = false, errorMessage = result.message)
+                    it.copy(isLoading = false, selectedGenre = null, errorMessage = result.message)
                 }
             }
         }
@@ -140,5 +144,10 @@ class GenreViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearMessages() {
         _uiState.update { it.copy(errorMessage = null, actionMessage = null) }
+    }
+
+    fun resetState() {
+        loadGenresJob?.cancel()
+        _uiState.value = GenreUiState()
     }
 }

@@ -7,6 +7,7 @@ import com.example.gamevault.data.local.LocalFileResult
 import com.example.gamevault.data.local.LocalJournalFileRepository
 import com.example.gamevault.data.local.LocalRecapDetail
 import com.example.gamevault.data.local.LocalRecapFile
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,15 +30,19 @@ class LocalFileViewModel(application: Application) : AndroidViewModel(applicatio
     private val _uiState = MutableStateFlow(LocalFileUiState())
     val uiState: StateFlow<LocalFileUiState> = _uiState.asStateFlow()
 
+    private var loadFilesJob: Job? = null
+
     fun loadFiles(userId: Int, search: String = _uiState.value.searchQuery) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, searchQuery = search, errorMessage = null) }
-            when (val result = repository.listFiles(userId, search)) {
+        val cleanSearch = search.take(100)
+        loadFilesJob?.cancel()
+        loadFilesJob = viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, searchQuery = cleanSearch, errorMessage = null) }
+            when (val result = repository.listFiles(userId, cleanSearch)) {
                 is LocalFileResult.Success -> _uiState.update {
                     it.copy(isLoading = false, files = result.data, errorMessage = null)
                 }
                 is LocalFileResult.Error -> _uiState.update {
-                    it.copy(isLoading = false, errorMessage = result.message)
+                    it.copy(isLoading = false, files = emptyList(), errorMessage = result.message)
                 }
             }
         }
@@ -45,7 +50,7 @@ class LocalFileViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun loadFileDetail(userId: Int, fileName: String) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { it.copy(isLoading = true, selectedFile = null, errorMessage = null) }
             when (val result = repository.readFile(userId, fileName)) {
                 is LocalFileResult.Success -> _uiState.update {
                     it.copy(isLoading = false, selectedFile = result.data, errorMessage = null)
@@ -64,6 +69,7 @@ class LocalFileViewModel(application: Application) : AndroidViewModel(applicatio
         newContent: String,
         onSuccess: (String) -> Unit
     ) {
+        if (_uiState.value.isSubmitting) return
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
             when (val result = repository.updateFile(userId, originalFileName, newFileName, newContent)) {
@@ -87,6 +93,7 @@ class LocalFileViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun deleteFile(userId: Int, fileName: String, onSuccess: () -> Unit = {}) {
+        if (_uiState.value.isSubmitting) return
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
             when (val result = repository.deleteFile(userId, fileName)) {
@@ -111,5 +118,10 @@ class LocalFileViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun clearMessages() {
         _uiState.update { it.copy(errorMessage = null, actionMessage = null) }
+    }
+
+    fun resetState() {
+        loadFilesJob?.cancel()
+        _uiState.value = LocalFileUiState()
     }
 }
