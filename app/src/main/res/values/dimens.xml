@@ -53,4 +53,5 @@
     <dimen name="gv_badge_pad_h">10dp</dimen>
     <dimen name="gv_badge_pad_v">4dp</dimen>
     <dimen name="gv_spacing_micro">2dp</dimen>
+    <dimen name="gv_picker_max_height">320dp</dimen>
 </resources>
