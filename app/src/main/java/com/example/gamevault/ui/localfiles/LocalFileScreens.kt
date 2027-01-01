@@ -28,16 +28,18 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private val ID_LOCALE: Locale = Locale.forLanguageTag("id-ID")
+
 private fun formatFileSize(bytes: Long): String {
     return if (bytes < 1024L) {
         "$bytes B"
     } else {
-        String.format(Locale.US, "%.1f KB", bytes / 1024.0)
+        String.format(ID_LOCALE, "%.1f KB", bytes / 1024.0)
     }
 }
 
 private fun formatModifiedTime(millis: Long): String {
-    return SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date(millis))
+    return SimpleDateFormat("dd MMM yyyy, HH:mm", ID_LOCALE).format(Date(millis))
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -108,7 +110,7 @@ fun LocalFileListScreen(
 
             AppSearchBar(
                 query = state.searchQuery,
-                onQueryChange = { viewModel.loadFiles(currentUserId, it) },
+                onQueryChange = { viewModel.loadFiles(currentUserId, it.take(100)) },
                 placeholder = stringResource(R.string.local_files_search_placeholder)
             )
             Spacer(modifier = Modifier.height(dimensionResource(R.dimen.spacing_sm)))
@@ -180,7 +182,10 @@ fun LocalFileListScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                IconButton(onClick = { fileToDelete = file }) {
+                                IconButton(
+                                    enabled = !state.isSubmitting,
+                                    onClick = { fileToDelete = file }
+                                ) {
                                     Icon(
                                         imageVector = Icons.Default.Delete,
                                         contentDescription = stringResource(R.string.cd_delete),
@@ -277,7 +282,13 @@ fun LocalFileReaderEditScreen(
 
                     OutlinedTextField(
                         value = editedName,
-                        onValueChange = { editedName = it; viewModel.clearMessages() },
+                        onValueChange = { raw ->
+                            editedName = raw.filter { ch ->
+                                ch !in "/\\:*?\"<>|" && ch.code >= 32 && ch.code != 127
+                            }.take(80)
+                            viewModel.clearMessages()
+                        },
+                        enabled = !state.isSubmitting,
                         label = { Text(stringResource(R.string.label_local_file_name)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -285,7 +296,11 @@ fun LocalFileReaderEditScreen(
 
                     OutlinedTextField(
                         value = editedContent,
-                        onValueChange = { editedContent = it; viewModel.clearMessages() },
+                        onValueChange = {
+                            editedContent = it
+                            viewModel.clearMessages()
+                        },
+                        enabled = !state.isSubmitting,
                         label = { Text(stringResource(R.string.label_local_file_content)) },
                         minLines = 10,
                         modifier = Modifier.fillMaxWidth()
@@ -323,12 +338,21 @@ fun LocalFileReaderEditScreen(
                             .fillMaxWidth()
                             .height(dimensionResource(R.dimen.button_height))
                     ) {
-                        Icon(Icons.Default.Save, contentDescription = null)
-                        Spacer(modifier = Modifier.width(dimensionResource(R.dimen.spacing_sm)))
-                        Text(stringResource(R.string.btn_save_local_file))
+                        if (state.isSubmitting) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(dimensionResource(R.dimen.progress_size_small)),
+                                strokeWidth = dimensionResource(R.dimen.progress_stroke_small),
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        } else {
+                            Icon(Icons.Default.Save, contentDescription = null)
+                            Spacer(modifier = Modifier.width(dimensionResource(R.dimen.spacing_sm)))
+                            Text(stringResource(R.string.btn_save_local_file))
+                        }
                     }
 
                     OutlinedButton(
+                        enabled = !state.isSubmitting,
                         onClick = { showDeleteDialog = true },
                         modifier = Modifier
                             .fillMaxWidth()

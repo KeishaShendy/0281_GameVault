@@ -24,12 +24,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.example.gamevault.R
 import com.example.gamevault.data.remote.GameDto
 import com.example.gamevault.ui.components.AppSearchBar
@@ -38,7 +36,6 @@ import com.example.gamevault.ui.components.EmptyStateView
 import com.example.gamevault.ui.components.ErrorStateView
 import com.example.gamevault.ui.components.LoadingStateView
 import com.example.gamevault.utils.InputValidator
-import com.example.gamevault.utils.ValidationResult
 import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -203,7 +200,10 @@ fun GameListScreen(
                                     )
                                 }
                                 if (isAdmin) {
-                                    IconButton(onClick = { gameToDelete = game }) {
+                                    IconButton(
+                                        enabled = !state.isSubmitting,
+                                        onClick = { gameToDelete = game }
+                                    ) {
                                         Icon(
                                             imageVector = Icons.Default.Delete,
                                             contentDescription = stringResource(R.string.cd_delete),
@@ -323,6 +323,7 @@ fun GameDetailScreen(
 
                     if (isAdmin) {
                         Button(
+                            enabled = !state.isSubmitting,
                             onClick = {
                                 viewModel.clearMessages()
                                 onOpenEdit(game.id)
@@ -337,6 +338,7 @@ fun GameDetailScreen(
                         }
 
                         OutlinedButton(
+                            enabled = !state.isSubmitting,
                             onClick = { showDeleteDialog = true },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -367,7 +369,6 @@ fun GameFormScreen(
     editGameId: Int?,
     onNavigateBack: () -> Unit
 ) {
-    val context = LocalContext.current
     val state by viewModel.uiState.collectAsState()
     val isEdit = editGameId != null
     val maxYear = remember { Calendar.getInstance().get(Calendar.YEAR) + 1 }
@@ -395,12 +396,10 @@ fun GameFormScreen(
     }
     var developer by remember(targetGame?.id) { mutableStateOf(targetGame?.developer ?: "") }
     var synopsis by remember(targetGame?.id) { mutableStateOf(targetGame?.synopsis ?: "") }
-    var localError by remember(targetGame?.id) { mutableStateOf<String?>(null) }
 
     val selectedGenreName = state.genres.find { it.id == selectedGenreId }?.name
         ?: targetGame?.genreName
         ?: ""
-    val displayError = localError ?: state.errorMessage
 
     Scaffold(
         topBar = {
@@ -435,7 +434,6 @@ fun GameFormScreen(
                 value = title,
                 onValueChange = {
                     title = InputValidator.filterGameTitleInput(it)
-                    localError = null
                     viewModel.clearMessages()
                 },
                 enabled = !state.isSubmitting,
@@ -476,7 +474,6 @@ fun GameFormScreen(
                             onClick = {
                                 selectedGenreId = genre.id
                                 genreMenuExpanded = false
-                                localError = null
                                 viewModel.clearMessages()
                             }
                         )
@@ -488,7 +485,6 @@ fun GameFormScreen(
                 value = platform,
                 onValueChange = {
                     platform = InputValidator.filterPlatformInput(it)
-                    localError = null
                     viewModel.clearMessages()
                 },
                 enabled = !state.isSubmitting,
@@ -501,7 +497,6 @@ fun GameFormScreen(
                 selectedYearText = releaseYear,
                 onYearSelected = {
                     releaseYear = it
-                    localError = null
                     viewModel.clearMessages()
                 },
                 maxYear = maxYear,
@@ -512,7 +507,6 @@ fun GameFormScreen(
                 value = developer,
                 onValueChange = {
                     developer = InputValidator.filterDeveloperInput(it)
-                    localError = null
                     viewModel.clearMessages()
                 },
                 enabled = !state.isSubmitting,
@@ -525,7 +519,6 @@ fun GameFormScreen(
                 value = synopsis,
                 onValueChange = {
                     synopsis = InputValidator.filterSafeProseInput(it, 2000)
-                    localError = null
                     viewModel.clearMessages()
                 },
                 enabled = !state.isSubmitting,
@@ -534,9 +527,9 @@ fun GameFormScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            if (displayError != null) {
+            if (state.errorMessage != null) {
                 Text(
-                    text = displayError,
+                    text = state.errorMessage!!,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -544,32 +537,16 @@ fun GameFormScreen(
 
             Button(
                 onClick = {
-                    val result = InputValidator.validateGame(
-                        context = context,
+                    viewModel.saveGame(
+                        editGameId = editGameId,
                         genreId = selectedGenreId,
-                        titleRaw = title,
-                        platformRaw = platform,
-                        releaseYearRaw = releaseYear,
-                        developerRaw = developer,
-                        synopsisRaw = synopsis
+                        title = title,
+                        platform = platform,
+                        releaseYearText = releaseYear,
+                        developer = developer,
+                        synopsis = synopsis,
+                        onSuccess = onNavigateBack
                     )
-                    when (result) {
-                        is ValidationResult.Invalid -> localError = result.message
-                        is ValidationResult.Valid -> {
-                            localError = null
-                            val valid = result.data
-                            viewModel.saveGame(
-                                editGameId = editGameId,
-                                genreId = valid.genreId,
-                                title = valid.title,
-                                platform = valid.platform,
-                                releaseYearText = valid.releaseYear.toString(),
-                                developer = valid.developer,
-                                synopsis = valid.synopsis,
-                                onSuccess = onNavigateBack
-                            )
-                        }
-                    }
                 },
                 enabled = !state.isSubmitting,
                 modifier = Modifier
@@ -664,7 +641,7 @@ fun ReleaseYearPickerField(
                     verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.spacing_sm)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 320.dp)
+                        .heightIn(max = dimensionResource(R.dimen.gv_picker_max_height))
                 ) {
                     items(years, key = { it }) { year ->
                         val isSelected = year == currentSelected

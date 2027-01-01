@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -17,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import com.example.gamevault.R
@@ -92,7 +94,7 @@ fun UserListScreen(
         ) {
             AppSearchBar(
                 query = state.searchQuery,
-                onQueryChange = { viewModel.loadUsers(it) },
+                onQueryChange = { viewModel.loadUsers(it.take(100)) },
                 placeholder = stringResource(R.string.users_search_placeholder)
             )
             Spacer(modifier = Modifier.height(dimensionResource(R.dimen.spacing_sm)))
@@ -163,7 +165,10 @@ fun UserListScreen(
                                     )
                                 }
                                 if (!isSelf) {
-                                    IconButton(onClick = { userToDelete = item }) {
+                                    IconButton(
+                                        enabled = !state.isSubmitting,
+                                        onClick = { userToDelete = item }
+                                    ) {
                                         Icon(
                                             imageVector = Icons.Default.Delete,
                                             contentDescription = stringResource(R.string.cd_delete),
@@ -267,6 +272,14 @@ fun UserDetailScreen(
                         }
                     }
 
+                    if (state.errorMessage != null) {
+                        Text(
+                            text = state.errorMessage!!,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
                     if (isSelf) {
                         Text(
                             text = stringResource(R.string.user_self_delete_note),
@@ -276,6 +289,7 @@ fun UserDetailScreen(
                     }
 
                     Button(
+                        enabled = !state.isSubmitting,
                         onClick = {
                             viewModel.clearMessages()
                             onOpenEdit(user.id)
@@ -291,6 +305,7 @@ fun UserDetailScreen(
 
                     if (!isSelf) {
                         OutlinedButton(
+                            enabled = !state.isSubmitting,
                             onClick = { showDeleteDialog = true },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -372,7 +387,8 @@ fun UserFormScreen(
         ) {
             OutlinedTextField(
                 value = fullName,
-                onValueChange = { fullName = it; viewModel.clearMessages() },
+                onValueChange = { fullName = it.take(100); viewModel.clearMessages() },
+                enabled = !state.isSubmitting,
                 label = { Text(stringResource(R.string.label_full_name)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -380,7 +396,8 @@ fun UserFormScreen(
 
             OutlinedTextField(
                 value = username,
-                onValueChange = { username = it; viewModel.clearMessages() },
+                onValueChange = { username = it.take(50); viewModel.clearMessages() },
+                enabled = !state.isSubmitting,
                 label = { Text(stringResource(R.string.label_username)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -388,8 +405,10 @@ fun UserFormScreen(
 
             OutlinedTextField(
                 value = email,
-                onValueChange = { email = it; viewModel.clearMessages() },
+                onValueChange = { email = it.take(100); viewModel.clearMessages() },
+                enabled = !state.isSubmitting,
                 label = { Text(stringResource(R.string.label_email)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -402,19 +421,21 @@ fun UserFormScreen(
                 FilterChip(
                     selected = selectedRole == "GAMER",
                     onClick = { if (!isEditingSelf) selectedRole = "GAMER" },
-                    enabled = !isEditingSelf,
+                    enabled = !isEditingSelf && !state.isSubmitting,
                     label = { Text(stringResource(R.string.role_gamer)) }
                 )
                 FilterChip(
                     selected = selectedRole == "ADMIN",
                     onClick = { selectedRole = "ADMIN" },
+                    enabled = !state.isSubmitting,
                     label = { Text(stringResource(R.string.role_admin)) }
                 )
             }
 
             OutlinedTextField(
                 value = password,
-                onValueChange = { password = it; viewModel.clearMessages() },
+                onValueChange = { password = it.take(72); viewModel.clearMessages() },
+                enabled = !state.isSubmitting,
                 label = {
                     Text(
                         stringResource(
@@ -422,10 +443,14 @@ fun UserFormScreen(
                         )
                     )
                 },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 singleLine = true,
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
-                    TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                    TextButton(
+                        enabled = !state.isSubmitting,
+                        onClick = { passwordVisible = !passwordVisible }
+                    ) {
                         Text(
                             stringResource(
                                 if (passwordVisible) R.string.btn_hide_password else R.string.btn_show_password

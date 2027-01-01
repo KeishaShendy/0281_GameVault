@@ -30,7 +30,6 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import com.example.gamevault.R
 import com.example.gamevault.data.remote.JournalDto
 import com.example.gamevault.ui.components.AppSearchBar
@@ -39,7 +38,6 @@ import com.example.gamevault.ui.components.EmptyStateView
 import com.example.gamevault.ui.components.ErrorStateView
 import com.example.gamevault.ui.components.LoadingStateView
 import com.example.gamevault.utils.InputValidator
-import com.example.gamevault.utils.JournalValidationResult
 import com.example.gamevault.utils.JournalValidator
 import java.time.Instant
 import java.time.LocalDate
@@ -69,6 +67,7 @@ fun JournalListScreen(
     onOpenDetail: (Int) -> Unit,
     onOpenAdd: () -> Unit
 ) {
+    val context = LocalContext.current
     val state by viewModel.uiState.collectAsState()
     var journalToDelete by remember { mutableStateOf<JournalDto?>(null) }
     var showExportDialog by remember { mutableStateOf(false) }
@@ -95,7 +94,7 @@ fun JournalListScreen(
 
     if (!isAdmin && showExportDialog) {
         AlertDialog(
-            onDismissRequest = { showExportDialog = false },
+            onDismissRequest = { if (!state.isSubmitting) showExportDialog = false },
             title = { Text(stringResource(R.string.dialog_export_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.spacing_sm))) {
@@ -111,6 +110,7 @@ fun JournalListScreen(
                             }.take(76)
                             viewModel.clearMessages()
                         },
+                        enabled = !state.isSubmitting,
                         label = { Text(stringResource(R.string.label_export_filename)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -142,10 +142,13 @@ fun JournalListScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    viewModel.clearMessages()
-                    showExportDialog = false
-                }) {
+                TextButton(
+                    enabled = !state.isSubmitting,
+                    onClick = {
+                        viewModel.clearMessages()
+                        showExportDialog = false
+                    }
+                ) {
                     Text(stringResource(R.string.btn_cancel))
                 }
             }
@@ -174,7 +177,10 @@ fun JournalListScreen(
                     if (!isAdmin) {
                         TextButton(onClick = {
                             viewModel.clearMessages()
-                            exportFileName = "rekap_${JournalValidator.todayIsoString()}"
+                            exportFileName = context.getString(
+                                R.string.export_filename_prefix,
+                                JournalValidator.todayIsoString()
+                            )
                             showExportDialog = true
                         }) {
                             Icon(
@@ -306,7 +312,7 @@ fun JournalListScreen(
                                             text = stringResource(
                                                 R.string.journal_author_format,
                                                 journal.authorName,
-                                                journal.authorUsername ?: "-"
+                                                journal.authorUsername ?: stringResource(R.string.placeholder_dash)
                                             ),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.secondary
@@ -330,7 +336,10 @@ fun JournalListScreen(
                                     )
                                 }
                                 if (canDelete) {
-                                    IconButton(onClick = { journalToDelete = journal }) {
+                                    IconButton(
+                                        enabled = !state.isSubmitting,
+                                        onClick = { journalToDelete = journal }
+                                    ) {
                                         Icon(
                                             imageVector = Icons.Default.Delete,
                                             contentDescription = stringResource(R.string.cd_delete),
@@ -439,7 +448,7 @@ fun JournalDetailScreen(
                                     text = stringResource(
                                         R.string.journal_author_format,
                                         journal.authorName,
-                                        journal.authorUsername ?: "-"
+                                        journal.authorUsername ?: stringResource(R.string.placeholder_dash)
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.secondary
@@ -477,6 +486,7 @@ fun JournalDetailScreen(
 
                     if (canEdit) {
                         Button(
+                            enabled = !state.isSubmitting,
                             onClick = {
                                 viewModel.clearMessages()
                                 onOpenEdit(journal.id)
@@ -493,6 +503,7 @@ fun JournalDetailScreen(
 
                     if (canDelete) {
                         OutlinedButton(
+                            enabled = !state.isSubmitting,
                             onClick = { showDeleteDialog = true },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -524,7 +535,6 @@ fun JournalFormScreen(
     isAdmin: Boolean,
     onNavigateBack: () -> Unit
 ) {
-    val context = LocalContext.current
     val state by viewModel.uiState.collectAsState()
     val isEdit = editJournalId != null
 
@@ -559,12 +569,11 @@ fun JournalFormScreen(
     var reviewContent by remember(targetJournal?.id) {
         mutableStateOf(targetJournal?.reviewContent ?: "")
     }
-    var localError by remember(targetJournal?.id) { mutableStateOf<String?>(null) }
 
     val selectedGameLabel = state.games.find { it.id == selectedGameId }?.let {
-        "${it.title} (${it.platform})"
+        stringResource(R.string.journal_game_platform_format, it.title, it.platform)
     } ?: targetJournal?.gameTitle ?: ""
-    val displayError = localError ?: state.errorMessage
+    val canChangeGame = !state.isSubmitting && !isEdit
 
     Scaffold(
         topBar = {
@@ -615,14 +624,21 @@ fun JournalFormScreen(
                     value = selectedGameLabel,
                     onValueChange = {},
                     readOnly = true,
-                    enabled = !state.isSubmitting,
+                    enabled = canChangeGame,
                     label = { Text(stringResource(R.string.label_journal_game)) },
+                    supportingText = if (isEdit) {
+                        { Text(stringResource(R.string.note_journal_game_locked)) }
+                    } else {
+                        null
+                    },
                     trailingIcon = {
-                        Icon(imageVector = Icons.Default.ArrowDropDown, contentDescription = null)
+                        if (!isEdit) {
+                            Icon(imageVector = Icons.Default.ArrowDropDown, contentDescription = null)
+                        }
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (!state.isSubmitting) {
+                if (canChangeGame) {
                     Box(
                         modifier = Modifier
                             .matchParentSize()
@@ -635,11 +651,18 @@ fun JournalFormScreen(
                 ) {
                     state.games.forEach { game ->
                         DropdownMenuItem(
-                            text = { Text("${game.title} (${game.platform})") },
+                            text = {
+                                Text(
+                                    stringResource(
+                                        R.string.journal_game_platform_format,
+                                        game.title,
+                                        game.platform
+                                    )
+                                )
+                            },
                             onClick = {
                                 selectedGameId = game.id
                                 gameMenuExpanded = false
-                                localError = null
                                 viewModel.clearMessages()
                             }
                         )
@@ -651,10 +674,8 @@ fun JournalFormScreen(
                 value = entryTitle,
                 onValueChange = {
                     entryTitle = InputValidator.filterJournalTitleInput(it)
-                    localError = null
                     viewModel.clearMessages()
                 },
-                readOnly = false,
                 enabled = !state.isSubmitting,
                 label = { Text(stringResource(R.string.label_journal_title)) },
                 singleLine = true,
@@ -670,7 +691,7 @@ fun JournalFormScreen(
                     FilterChip(
                         selected = rating == value,
                         enabled = !state.isSubmitting,
-                        onClick = { rating = value; localError = null; viewModel.clearMessages() },
+                        onClick = { rating = value; viewModel.clearMessages() },
                         label = { Text("$value★") }
                     )
                 }
@@ -685,18 +706,16 @@ fun JournalFormScreen(
                     FilterChip(
                         selected = playStatus == status,
                         enabled = !state.isSubmitting,
-                        onClick = { playStatus = status; localError = null; viewModel.clearMessages() },
+                        onClick = { playStatus = status; viewModel.clearMessages() },
                         label = { Text(status) }
                     )
                 }
             }
 
-            // Pemilih Durasi Jam & Menit (kelipatan 6 menit = 0.1 jam, sinkron DECIMAL(6,1))
             PlayDurationPickerField(
                 playHoursText = playHoursText,
                 onDurationSelected = {
                     playHoursText = it
-                    localError = null
                     viewModel.clearMessages()
                 },
                 enabled = !state.isSubmitting
@@ -706,7 +725,6 @@ fun JournalFormScreen(
                 selectedDate = playedDate,
                 onDateSelected = {
                     playedDate = it
-                    localError = null
                     viewModel.clearMessages()
                 },
                 enabled = !state.isSubmitting
@@ -716,7 +734,6 @@ fun JournalFormScreen(
                 value = reviewContent,
                 onValueChange = {
                     reviewContent = InputValidator.filterSafeProseInput(it, 5000)
-                    localError = null
                     viewModel.clearMessages()
                 },
                 enabled = !state.isSubmitting,
@@ -725,9 +742,9 @@ fun JournalFormScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            if (displayError != null) {
+            if (state.errorMessage != null) {
                 Text(
-                    text = displayError,
+                    text = state.errorMessage!!,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -735,34 +752,17 @@ fun JournalFormScreen(
 
             Button(
                 onClick = {
-                    val result = JournalValidator.validate(
-                        context = context,
+                    viewModel.saveJournal(
+                        editJournalId = editJournalId,
                         gameId = selectedGameId,
-                        entryTitleRaw = entryTitle,
-                        reviewContentRaw = reviewContent,
+                        entryTitle = entryTitle,
+                        reviewContent = reviewContent,
                         rating = rating,
-                        playStatusRaw = playStatus,
+                        playStatus = playStatus,
                         playHoursText = playHoursText,
-                        playedDateRaw = playedDate
+                        playedDate = playedDate,
+                        onSuccess = onNavigateBack
                     )
-                    when (result) {
-                        is JournalValidationResult.Invalid -> localError = result.message
-                        is JournalValidationResult.Valid -> {
-                            localError = null
-                            val valid = result.data
-                            viewModel.saveJournal(
-                                editJournalId = editJournalId,
-                                gameId = valid.gameId,
-                                entryTitle = valid.entryTitle,
-                                reviewContent = valid.reviewContent,
-                                rating = valid.rating,
-                                playStatus = valid.playStatus,
-                                playHoursText = valid.playHours.toString(),
-                                playedDate = valid.playedDate,
-                                onSuccess = onNavigateBack
-                            )
-                        }
-                    }
                 },
                 enabled = !state.isSubmitting,
                 modifier = Modifier
@@ -800,13 +800,13 @@ fun PlayDurationPickerField(
 
     Box(modifier = modifier.fillMaxWidth()) {
         OutlinedTextField(
-            value = "$displayHours jam $displayMinutes menit",
+            value = stringResource(R.string.duration_display_format, displayHours, displayMinutes),
             onValueChange = {},
             readOnly = true,
             enabled = enabled,
             label = { Text(stringResource(R.string.label_journal_hours)) },
             supportingText = {
-                Text("Disimpan ke database: $displayDecimal jam (kelipatan 6 menit = 0.1 jam)")
+                Text(stringResource(R.string.duration_supporting_format, displayDecimal))
             },
             trailingIcon = {
                 Icon(
@@ -851,7 +851,7 @@ fun PlayDurationPickerField(
             shape = RoundedCornerShape(dimensionResource(R.dimen.gv_radius_xl)),
             title = {
                 Text(
-                    text = "Pilih Durasi Bermain",
+                    text = stringResource(R.string.dialog_duration_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = colorResource(R.color.gv_text_primary)
@@ -862,7 +862,7 @@ fun PlayDurationPickerField(
                     verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.spacing_md))
                 ) {
                     Text(
-                        text = "Jam (0 – 99999)",
+                        text = stringResource(R.string.label_duration_hours_range),
                         style = MaterialTheme.typography.labelLarge,
                         color = colorResource(R.color.gv_text_primary)
                     )
@@ -888,7 +888,7 @@ fun PlayDurationPickerField(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.Remove,
-                                    contentDescription = "Kurangi 1 jam",
+                                    contentDescription = stringResource(R.string.cd_decrease_hour),
                                     tint = colorResource(R.color.gv_primary)
                                 )
                             }
@@ -927,7 +927,7 @@ fun PlayDurationPickerField(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.Add,
-                                    contentDescription = "Tambah 1 jam",
+                                    contentDescription = stringResource(R.string.cd_increase_hour),
                                     tint = colorResource(R.color.gv_primary)
                                 )
                             }
@@ -935,7 +935,7 @@ fun PlayDurationPickerField(
                     }
 
                     Text(
-                        text = "Menit (kelipatan 6 = 0.1 jam)",
+                        text = stringResource(R.string.label_duration_minutes_step),
                         style = MaterialTheme.typography.labelLarge,
                         color = colorResource(R.color.gv_text_primary)
                     )
@@ -944,7 +944,7 @@ fun PlayDurationPickerField(
                     ) {
                         MINUTE_STEPS.chunked(5).forEach { rowMinutes ->
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.spacing_xs)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 rowMinutes.forEach { minute ->
@@ -997,7 +997,12 @@ fun PlayDurationPickerField(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "Tersimpan: $previewDecimal jam ($previewHours jam $selectedMinutes menit)",
+                            text = stringResource(
+                                R.string.duration_preview_format,
+                                previewDecimal,
+                                previewHours,
+                                selectedMinutes
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = colorResource(R.color.gv_primary),
                             modifier = Modifier.padding(dimensionResource(R.dimen.spacing_sm))
