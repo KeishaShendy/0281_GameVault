@@ -1,11 +1,16 @@
 package com.example.gamevault.ui.navigation
 
 import android.net.Uri
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -20,6 +25,7 @@ import com.example.gamevault.ui.auth.DashboardScreen
 import com.example.gamevault.ui.auth.LoginScreen
 import com.example.gamevault.ui.auth.RegisterScreen
 import com.example.gamevault.ui.auth.SplashScreen
+import com.example.gamevault.ui.components.ErrorStateView
 import com.example.gamevault.ui.games.GameDetailScreen
 import com.example.gamevault.ui.games.GameFormScreen
 import com.example.gamevault.ui.games.GameListScreen
@@ -83,6 +89,23 @@ object Routes {
 }
 
 @Composable
+private fun AccessDeniedRouteView(
+    message: String,
+    onBack: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(dimensionResource(R.dimen.padding_screen))
+    ) {
+        ErrorStateView(
+            message = message,
+            onRetry = onBack
+        )
+    }
+}
+
+@Composable
 fun AppNavigation() {
     val navController = rememberNavController()
     val authViewModel: AuthViewModel = viewModel()
@@ -95,19 +118,34 @@ fun AppNavigation() {
     val authState by authViewModel.uiState.collectAsState()
     val currentUser = authState.currentUser
     val isAdmin = currentUser?.role == "ADMIN"
+    val isGamer = currentUser?.role == "GAMER"
     val currentUserId = currentUser?.id ?: -1
-    val currentUserName = currentUser?.fullName ?: "Gamer"
+    val currentUserName = currentUser?.fullName ?: stringResource(R.string.dashboard_default_user)
     val sessionExpiredMessage by rememberUpdatedState(
         stringResource(R.string.err_session_expired)
     )
 
-    // REQ-8: Tangani sesi berakhir / dicabut dari layar mana pun secara global
-    LaunchedEffect(Unit) {
-        SessionManager.sessionExpiredEvents.collect {
-            authViewModel.forceLogoutState(sessionExpiredMessage)
+    fun resetFeatureViewModels() {
+        genreViewModel.resetState()
+        gameViewModel.resetState()
+        journalViewModel.resetState()
+        localFileViewModel.resetState()
+    }
+
+    fun navigateToLoginClearingStack() {
+        if (navController.currentDestination?.route != Routes.LOGIN) {
             navController.navigate(Routes.LOGIN) {
                 popUpTo(0) { inclusive = true }
+                launchSingleTop = true
             }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        SessionManager.sessionExpiredEvents.collect {
+            resetFeatureViewModels()
+            authViewModel.forceLogoutState(sessionExpiredMessage)
+            navigateToLoginClearingStack()
         }
     }
 
@@ -115,14 +153,11 @@ fun AppNavigation() {
         composable(Routes.SPLASH) {
             SplashScreen(
                 viewModel = authViewModel,
-                onNavigateToLogin = {
-                    navController.navigate(Routes.LOGIN) {
-                        popUpTo(Routes.SPLASH) { inclusive = true }
-                    }
-                },
+                onNavigateToLogin = { navigateToLoginClearingStack() },
                 onNavigateToDashboard = {
                     navController.navigate(Routes.DASHBOARD) {
                         popUpTo(Routes.SPLASH) { inclusive = true }
+                        launchSingleTop = true
                     }
                 }
             )
@@ -131,8 +166,10 @@ fun AppNavigation() {
             LoginScreen(
                 viewModel = authViewModel,
                 onLoginSuccess = {
+                    resetFeatureViewModels()
                     navController.navigate(Routes.DASHBOARD) {
                         popUpTo(Routes.LOGIN) { inclusive = true }
+                        launchSingleTop = true
                     }
                 },
                 onNavigateToRegister = {
@@ -155,11 +192,10 @@ fun AppNavigation() {
                 onOpenGenres = { navController.navigate(Routes.GENRE_LIST) },
                 onOpenGames = { navController.navigate(Routes.GAME_LIST) },
                 onOpenJournals = { navController.navigate(Routes.JOURNAL_LIST) },
-                onOpenLocalFiles = { if (!isAdmin) navController.navigate(Routes.LOCAL_FILE_LIST) },
+                onOpenLocalFiles = { if (isGamer) navController.navigate(Routes.LOCAL_FILE_LIST) },
                 onLoggedOut = {
-                    navController.navigate(Routes.LOGIN) {
-                        popUpTo(Routes.DASHBOARD) { inclusive = true }
-                    }
+                    resetFeatureViewModels()
+                    navigateToLoginClearingStack()
                 }
             )
         }
@@ -168,55 +204,82 @@ fun AppNavigation() {
                 authViewModel = authViewModel,
                 onNavigateBack = { navController.popBackStack() },
                 onRequireRelogin = {
-                    navController.navigate(Routes.LOGIN) {
-                        popUpTo(Routes.DASHBOARD) { inclusive = true }
-                    }
+                    resetFeatureViewModels()
+                    navigateToLoginClearingStack()
                 }
             )
         }
 
         // === CRUDS 1: Manajemen Pengguna (Admin) ===
         composable(Routes.USER_LIST) {
-            UserListScreen(
-                viewModel = userViewModel,
-                currentUserId = currentUserId,
-                onNavigateBack = { navController.popBackStack() },
-                onOpenDetail = { id -> navController.navigate(Routes.userDetail(id)) },
-                onOpenAdd = { navController.navigate(Routes.USER_ADD) }
-            )
+            if (!isAdmin) {
+                AccessDeniedRouteView(
+                    message = stringResource(R.string.err_admin_only),
+                    onBack = { navController.popBackStack() }
+                )
+            } else {
+                UserListScreen(
+                    viewModel = userViewModel,
+                    currentUserId = currentUserId,
+                    onNavigateBack = { navController.popBackStack() },
+                    onOpenDetail = { id -> navController.navigate(Routes.userDetail(id)) },
+                    onOpenAdd = { navController.navigate(Routes.USER_ADD) }
+                )
+            }
         }
         composable(
             route = Routes.USER_DETAIL,
             arguments = listOf(navArgument("userId") { type = NavType.IntType })
         ) { backStackEntry ->
-            val userId = backStackEntry.arguments?.getInt("userId") ?: 0
-            UserDetailScreen(
-                viewModel = userViewModel,
-                userId = userId,
-                currentUserId = currentUserId,
-                onNavigateBack = { navController.popBackStack() },
-                onOpenEdit = { id -> navController.navigate(Routes.userEdit(id)) }
-            )
+            if (!isAdmin) {
+                AccessDeniedRouteView(
+                    message = stringResource(R.string.err_admin_only),
+                    onBack = { navController.popBackStack() }
+                )
+            } else {
+                val userId = backStackEntry.arguments?.getInt("userId") ?: 0
+                UserDetailScreen(
+                    viewModel = userViewModel,
+                    userId = userId,
+                    currentUserId = currentUserId,
+                    onNavigateBack = { navController.popBackStack() },
+                    onOpenEdit = { id -> navController.navigate(Routes.userEdit(id)) }
+                )
+            }
         }
         composable(Routes.USER_ADD) {
-            UserFormScreen(
-                viewModel = userViewModel,
-                editUserId = null,
-                currentUserId = currentUserId,
-                onNavigateBack = { navController.popBackStack() }
-            )
+            if (!isAdmin) {
+                AccessDeniedRouteView(
+                    message = stringResource(R.string.err_admin_only),
+                    onBack = { navController.popBackStack() }
+                )
+            } else {
+                UserFormScreen(
+                    viewModel = userViewModel,
+                    editUserId = null,
+                    currentUserId = currentUserId,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
         }
         composable(
             route = Routes.USER_EDIT,
             arguments = listOf(navArgument("userId") { type = NavType.IntType })
         ) { backStackEntry ->
-            val userId = backStackEntry.arguments?.getInt("userId") ?: 0
-            UserFormScreen(
-                viewModel = userViewModel,
-                editUserId = userId,
-                currentUserId = currentUserId,
-                onNavigateBack = { navController.popBackStack() }
-            )
+            if (!isAdmin) {
+                AccessDeniedRouteView(
+                    message = stringResource(R.string.err_admin_only),
+                    onBack = { navController.popBackStack() }
+                )
+            } else {
+                val userId = backStackEntry.arguments?.getInt("userId") ?: 0
+                UserFormScreen(
+                    viewModel = userViewModel,
+                    editUserId = userId,
+                    currentUserId = currentUserId,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
         }
 
         // === CRUDS 2: Master Genre ===
@@ -243,22 +306,36 @@ fun AppNavigation() {
             )
         }
         composable(Routes.GENRE_ADD) {
-            GenreFormScreen(
-                viewModel = genreViewModel,
-                editGenreId = null,
-                onNavigateBack = { navController.popBackStack() }
-            )
+            if (!isAdmin) {
+                AccessDeniedRouteView(
+                    message = stringResource(R.string.err_admin_only),
+                    onBack = { navController.popBackStack() }
+                )
+            } else {
+                GenreFormScreen(
+                    viewModel = genreViewModel,
+                    editGenreId = null,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
         }
         composable(
             route = Routes.GENRE_EDIT,
             arguments = listOf(navArgument("genreId") { type = NavType.IntType })
         ) { backStackEntry ->
-            val genreId = backStackEntry.arguments?.getInt("genreId") ?: 0
-            GenreFormScreen(
-                viewModel = genreViewModel,
-                editGenreId = genreId,
-                onNavigateBack = { navController.popBackStack() }
-            )
+            if (!isAdmin) {
+                AccessDeniedRouteView(
+                    message = stringResource(R.string.err_admin_only),
+                    onBack = { navController.popBackStack() }
+                )
+            } else {
+                val genreId = backStackEntry.arguments?.getInt("genreId") ?: 0
+                GenreFormScreen(
+                    viewModel = genreViewModel,
+                    editGenreId = genreId,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
         }
 
         // === CRUDS 3: Katalog Judul Game ===
@@ -285,22 +362,36 @@ fun AppNavigation() {
             )
         }
         composable(Routes.GAME_ADD) {
-            GameFormScreen(
-                viewModel = gameViewModel,
-                editGameId = null,
-                onNavigateBack = { navController.popBackStack() }
-            )
+            if (!isAdmin) {
+                AccessDeniedRouteView(
+                    message = stringResource(R.string.err_admin_only),
+                    onBack = { navController.popBackStack() }
+                )
+            } else {
+                GameFormScreen(
+                    viewModel = gameViewModel,
+                    editGameId = null,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
         }
         composable(
             route = Routes.GAME_EDIT,
             arguments = listOf(navArgument("gameId") { type = NavType.IntType })
         ) { backStackEntry ->
-            val gameId = backStackEntry.arguments?.getInt("gameId") ?: 0
-            GameFormScreen(
-                viewModel = gameViewModel,
-                editGameId = gameId,
-                onNavigateBack = { navController.popBackStack() }
-            )
+            if (!isAdmin) {
+                AccessDeniedRouteView(
+                    message = stringResource(R.string.err_admin_only),
+                    onBack = { navController.popBackStack() }
+                )
+            } else {
+                val gameId = backStackEntry.arguments?.getInt("gameId") ?: 0
+                GameFormScreen(
+                    viewModel = gameViewModel,
+                    editGameId = gameId,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
         }
 
         // === CRUDS 4: Jurnal & Review Bermain ===
@@ -330,47 +421,75 @@ fun AppNavigation() {
             )
         }
         composable(Routes.JOURNAL_ADD) {
-            JournalFormScreen(
-                viewModel = journalViewModel,
-                editJournalId = null,
-                isAdmin = isAdmin,
-                onNavigateBack = { navController.popBackStack() }
-            )
+            if (!isGamer) {
+                AccessDeniedRouteView(
+                    message = stringResource(R.string.err_journal_gamer_only),
+                    onBack = { navController.popBackStack() }
+                )
+            } else {
+                JournalFormScreen(
+                    viewModel = journalViewModel,
+                    editJournalId = null,
+                    isAdmin = isAdmin,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
         }
         composable(
             route = Routes.JOURNAL_EDIT,
             arguments = listOf(navArgument("journalId") { type = NavType.IntType })
         ) { backStackEntry ->
-            val journalId = backStackEntry.arguments?.getInt("journalId") ?: 0
-            JournalFormScreen(
-                viewModel = journalViewModel,
-                editJournalId = journalId,
-                isAdmin = isAdmin,
-                onNavigateBack = { navController.popBackStack() }
-            )
+            if (!isGamer) {
+                AccessDeniedRouteView(
+                    message = stringResource(R.string.err_journal_gamer_only),
+                    onBack = { navController.popBackStack() }
+                )
+            } else {
+                val journalId = backStackEntry.arguments?.getInt("journalId") ?: 0
+                JournalFormScreen(
+                    viewModel = journalViewModel,
+                    editJournalId = journalId,
+                    isAdmin = isAdmin,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
         }
 
         // === CRUDS 5: File Rekap Lokal .txt (Khusus Gamer, Luring) ===
         composable(Routes.LOCAL_FILE_LIST) {
-            LocalFileListScreen(
-                viewModel = localFileViewModel,
-                currentUserId = currentUserId,
-                onNavigateBack = { navController.popBackStack() },
-                onOpenDetail = { name -> navController.navigate(Routes.localFileDetail(name)) }
-            )
+            if (!isGamer) {
+                AccessDeniedRouteView(
+                    message = stringResource(R.string.err_gamer_only),
+                    onBack = { navController.popBackStack() }
+                )
+            } else {
+                LocalFileListScreen(
+                    viewModel = localFileViewModel,
+                    currentUserId = currentUserId,
+                    onNavigateBack = { navController.popBackStack() },
+                    onOpenDetail = { name -> navController.navigate(Routes.localFileDetail(name)) }
+                )
+            }
         }
         composable(
             route = Routes.LOCAL_FILE_DETAIL,
             arguments = listOf(navArgument("fileName") { type = NavType.StringType })
         ) { backStackEntry ->
-            val encodedName = backStackEntry.arguments?.getString("fileName") ?: ""
-            val decodedName = Uri.decode(encodedName)
-            LocalFileReaderEditScreen(
-                viewModel = localFileViewModel,
-                currentUserId = currentUserId,
-                initialFileName = decodedName,
-                onNavigateBack = { navController.popBackStack() }
-            )
+            if (!isGamer) {
+                AccessDeniedRouteView(
+                    message = stringResource(R.string.err_gamer_only),
+                    onBack = { navController.popBackStack() }
+                )
+            } else {
+                val encodedName = backStackEntry.arguments?.getString("fileName") ?: ""
+                val decodedName = Uri.decode(encodedName)
+                LocalFileReaderEditScreen(
+                    viewModel = localFileViewModel,
+                    currentUserId = currentUserId,
+                    initialFileName = decodedName,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
         }
     }
 }

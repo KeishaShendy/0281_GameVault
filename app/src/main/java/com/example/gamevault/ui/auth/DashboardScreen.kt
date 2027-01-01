@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SportsEsports
@@ -50,6 +51,7 @@ fun DashboardScreen(
     val uiState by viewModel.uiState.collectAsState()
     val user = uiState.currentUser
     val isAdmin = user?.role == "ADMIN"
+    val isGamer = user?.role == "GAMER"
     var showLogoutDialog by remember { mutableStateOf(false) }
 
     if (showLogoutDialog) {
@@ -120,6 +122,94 @@ fun DashboardScreen(
                     }
                 }
             )
+        },
+        bottomBar = {
+            if (isAdmin || isGamer) {
+                NavigationBar(
+                    containerColor = colorResource(R.color.gv_surface)
+                ) {
+                    NavigationBarItem(
+                        selected = true,
+                        onClick = {},
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Home,
+                                contentDescription = stringResource(R.string.nav_dashboard)
+                            )
+                        },
+                        label = { Text(stringResource(R.string.nav_dashboard)) }
+                    )
+                    if (isAdmin) {
+                        NavigationBarItem(
+                            selected = false,
+                            onClick = onOpenUsers,
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Group,
+                                    contentDescription = stringResource(R.string.nav_users)
+                                )
+                            },
+                            label = { Text(stringResource(R.string.nav_users)) }
+                        )
+                        NavigationBarItem(
+                            selected = false,
+                            onClick = onOpenGames,
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.SportsEsports,
+                                    contentDescription = stringResource(R.string.nav_games)
+                                )
+                            },
+                            label = { Text(stringResource(R.string.nav_games)) }
+                        )
+                        NavigationBarItem(
+                            selected = false,
+                            onClick = onOpenProfile,
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Person,
+                                    contentDescription = stringResource(R.string.nav_profile)
+                                )
+                            },
+                            label = { Text(stringResource(R.string.nav_profile)) }
+                        )
+                    } else {
+                        NavigationBarItem(
+                            selected = false,
+                            onClick = onOpenGames,
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.SportsEsports,
+                                    contentDescription = stringResource(R.string.nav_games)
+                                )
+                            },
+                            label = { Text(stringResource(R.string.nav_games)) }
+                        )
+                        NavigationBarItem(
+                            selected = false,
+                            onClick = onOpenJournals,
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoStories,
+                                    contentDescription = stringResource(R.string.nav_journals)
+                                )
+                            },
+                            label = { Text(stringResource(R.string.nav_journals)) }
+                        )
+                        NavigationBarItem(
+                            selected = false,
+                            onClick = onOpenLocalFiles,
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Description,
+                                    contentDescription = stringResource(R.string.nav_local_files)
+                                )
+                            },
+                            label = { Text(stringResource(R.string.nav_local_files)) }
+                        )
+                    }
+                }
+            }
         }
     ) { innerPadding ->
         Column(
@@ -132,7 +222,6 @@ fun DashboardScreen(
         ) {
             Spacer(modifier = Modifier.height(dimensionResource(R.dimen.spacing_xxs)))
 
-            // Hero Header Card bergradasi
             Card(
                 shape = RoundedCornerShape(dimensionResource(R.dimen.gv_radius_xl)),
                 elevation = CardDefaults.cardElevation(
@@ -228,18 +317,14 @@ fun DashboardScreen(
                 }
             }
 
-            // Section Menu Role-Based UI
-            Text(
-                text = stringResource(
-                    if (isAdmin) R.string.dashboard_admin_section else R.string.dashboard_gamer_section
-                ),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = colorResource(R.color.gv_text_primary),
-                modifier = Modifier.padding(top = dimensionResource(R.dimen.spacing_xs))
-            )
-
             if (isAdmin) {
+                Text(
+                    text = stringResource(R.string.dashboard_admin_section),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colorResource(R.color.gv_text_primary),
+                    modifier = Modifier.padding(top = dimensionResource(R.dimen.spacing_xs))
+                )
                 RoleMenuCard(
                     title = stringResource(R.string.menu_users_title),
                     subtitle = stringResource(R.string.menu_users_subtitle),
@@ -272,7 +357,14 @@ fun DashboardScreen(
                     accentContainerColor = colorResource(R.color.gv_accent_journals_bg),
                     onClick = onOpenJournals
                 )
-            } else {
+            } else if (isGamer) {
+                Text(
+                    text = stringResource(R.string.dashboard_gamer_section),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colorResource(R.color.gv_text_primary),
+                    modifier = Modifier.padding(top = dimensionResource(R.dimen.spacing_xs))
+                )
                 RoleMenuCard(
                     title = stringResource(R.string.menu_genre_gamer_title),
                     subtitle = stringResource(R.string.menu_genre_gamer_subtitle),
