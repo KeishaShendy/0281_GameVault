@@ -32,12 +32,39 @@ sealed class LocalFileResult<out T> {
 
 class LocalJournalFileRepository(private val context: Context) {
 
+    companion object {
+        private const val MAX_CONTENT_BYTES = 500 * 1024
+    }
+
     private fun getUserDir(userId: Int): File {
         val dir = File(context.filesDir, "journals_user_$userId")
         if (!dir.exists()) {
             dir.mkdirs()
         }
         return dir
+    }
+
+    private fun hasCaseInsensitiveConflict(
+        userDir: File,
+        targetFileName: String,
+        ignoreFileName: String? = null
+    ): Boolean {
+        val existingFiles = userDir.listFiles() ?: return false
+        return existingFiles.any { file ->
+            file.isFile &&
+                    (ignoreFileName == null || !file.name.equals(ignoreFileName, ignoreCase = false)) &&
+                    file.name.equals(targetFileName, ignoreCase = true)
+        }
+    }
+
+    private fun validateContent(content: String): String? {
+        if (content.isBlank()) {
+            return context.getString(R.string.err_local_content_empty)
+        }
+        if (content.toByteArray(Charsets.UTF_8).size > MAX_CONTENT_BYTES) {
+            return context.getString(R.string.err_local_content_too_large)
+        }
+        return null
     }
 
     // CREATE / EKSPOR (REQ-35, REQ-40, B.3.25)
@@ -69,13 +96,13 @@ class LocalJournalFileRepository(private val context: Context) {
                     context.getString(R.string.err_local_filename_traversal)
                 )
             }
-            if (targetFile.exists()) {
+            if (targetFile.exists() || hasCaseInsensitiveConflict(userDir, fileName)) {
                 return@withContext LocalFileResult.Error(
                     context.getString(R.string.err_local_file_duplicate, fileName)
                 )
             }
 
-            val exportedAt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date())
+            val exportedAt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.forLanguageTag("id-ID")).format(Date())
             val content = buildString {
                 appendLine("============================================")
                 appendLine("GAMEVAULT - REKAP JURNAL & REVIEW BERMAIN")
@@ -96,6 +123,10 @@ class LocalJournalFileRepository(private val context: Context) {
                     appendLine("   ${j.reviewContent}")
                     appendLine("--------------------------------------------")
                 }
+            }
+
+            validateContent(content)?.let {
+                return@withContext LocalFileResult.Error(it)
             }
 
             targetFile.writeText(content, Charsets.UTF_8)
@@ -123,11 +154,11 @@ class LocalJournalFileRepository(private val context: Context) {
         }
         try {
             val userDir = getUserDir(userId)
-            val keyword = searchQuery.trim().lowercase(Locale.getDefault())
+            val keyword = searchQuery.trim().lowercase(Locale.ROOT)
             val files = userDir.listFiles { file ->
                 file.isFile &&
-                        file.name.lowercase(Locale.getDefault()).endsWith(".txt") &&
-                        (keyword.isEmpty() || file.name.lowercase(Locale.getDefault()).contains(keyword))
+                        file.name.lowercase(Locale.ROOT).endsWith(".txt") &&
+                        (keyword.isEmpty() || file.name.lowercase(Locale.ROOT).contains(keyword))
             }?.sortedByDescending { it.lastModified() }
                 ?.map {
                     LocalRecapFile(
@@ -199,6 +230,10 @@ class LocalJournalFileRepository(private val context: Context) {
             is FileNameValidationResult.Valid -> v.normalizedFileName
         }
 
+        validateContent(newContent)?.let {
+            return@withContext LocalFileResult.Error(it)
+        }
+
         try {
             val userDir = getUserDir(userId)
             val originalFile = File(userDir, safeOriginal)
@@ -219,7 +254,7 @@ class LocalJournalFileRepository(private val context: Context) {
             }
 
             val isRenaming = !safeOriginal.equals(safeTarget, ignoreCase = false)
-            if (isRenaming && targetFile.exists()) {
+            if (isRenaming && hasCaseInsensitiveConflict(userDir, safeTarget, ignoreFileName = safeOriginal)) {
                 return@withContext LocalFileResult.Error(
                     context.getString(R.string.err_local_file_duplicate, safeTarget)
                 )
